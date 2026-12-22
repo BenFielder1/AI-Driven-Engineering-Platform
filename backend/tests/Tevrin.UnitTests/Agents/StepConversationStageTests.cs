@@ -97,6 +97,77 @@ public sealed class StepConversationStageTests : IDisposable
         };
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FR26_FR637_A_stopped_step_job_records_the_turns_it_finished_and_a_redelivery_adds_only_its_own(bool ownJob)
+    {
+        using var harness = new SdlcAgentStageHarness(SdlcAgents.CodeGenerator, [], new InterruptedOnce(() => new OperationCanceledException()), "Done.");
+        harness.Data.Phase = Domain.Lifecycle.Phase.Execution;
+        var job = SdlcAgentStageHarness.Job() with { StepId = ownJob ? StepId : null };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => harness.RunReplyJobAsync(Call(harness, Tools(AgentLimits.Execution), AgentLimits.Execution, job), "execution"));
+
+        var run = Assert.Single(harness.Store.AgentRuns);
+        Assert.Equal((AgentRunStatus.Running, null), (run.Status, run.CompletedAt));
+        var before = (long)run.InputTokens + run.OutputTokens;
+        Assert.Equal(before, harness.Data.Project.TokensUsed);
+        Assert.Equal(ownJob, before >= InterruptedOnce.FirstTurnTokens);
+        Assert.Equal(ownJob, before > 0);
+
+        await harness.RunReplyJobAsync(Call(harness, Tools(AgentLimits.Execution), AgentLimits.Execution, job with { Attempt = 2 }), "execution");
+
+        Assert.Same(run, Assert.Single(harness.Store.AgentRuns));
+        Assert.Equal(AgentRunStatus.Succeeded, run.Status);
+        Assert.True(run.InputTokens + run.OutputTokens > before);
+        Assert.Equal((long)run.InputTokens + run.OutputTokens, harness.Data.Project.TokensUsed);
+    }
+
+    [Fact]
+    public async Task FR26_FR636_After_a_retry_the_tokens_of_the_first_try_count_once_against_the_budget()
+    {
+        using var harness = new SdlcAgentStageHarness(
+            SdlcAgents.CodeGenerator, [], new InterruptedOnce(() => new LlmProviderException("The provider is gone.", transient: true, statusCode: 529)), "Done.");
+        harness.Data.Phase = Domain.Lifecycle.Phase.Execution;
+        harness.Data.Project.TokenBudget = InterruptedOnce.FirstTurnTokens * 3 / 2;
+        var job = SdlcAgentStageHarness.Job() with { StepId = StepId };
+        Assert.True((await Assert.ThrowsAsync<JobFailedException>(
+            () => harness.RunReplyJobAsync(Call(harness, Tools(AgentLimits.Execution), AgentLimits.Execution, job), "execution"))).Transient);
+        Assert.InRange(harness.Data.Project.TokensUsed, InterruptedOnce.FirstTurnTokens, harness.Data.Project.TokenBudget.Value);
+
+        await harness.RunReplyJobAsync(Call(harness, Tools(AgentLimits.Execution), AgentLimits.Execution, job with { Attempt = 2 }), "execution");
+
+        Assert.Equal(AgentRunStatus.Succeeded, Assert.Single(harness.Store.AgentRuns).Status);
+    }
+
+    /// <summary>The first conversation says 400,000 characters and is then interrupted; later ones write a file and answer.</summary>
+    private sealed class InterruptedOnce(Func<Exception> interruption) : IFakeToolConversation
+    {
+        public const long FirstTurnTokens = 100_000;
+
+        private bool _interrupted;
+
+        public string Agent => SdlcAgents.CodeGenerator;
+
+        public FakeToolTurn NextTurn(LlmToolRequest toolRequest, string reply)
+        {
+            if (toolRequest.Exchanges.Count == 0)
+            {
+                return new FakeToolTurn(
+                    _interrupted ? string.Empty : new string('x', (int)FirstTurnTokens * 4),
+                    [new FakeToolCall(RepoToolNames.WriteFile, """{"path":"src/app.ts","content":"// kept\n"}""")]);
+            }
+
+            if (_interrupted)
+            {
+                return FakeToolTurn.Answer(reply);
+            }
+
+            _interrupted = true;
+            throw interruption();
+        }
+    }
+
     [Fact]
     public async Task FR632_A_continuation_is_its_own_run_that_names_the_run_it_carries_on_from()
     {

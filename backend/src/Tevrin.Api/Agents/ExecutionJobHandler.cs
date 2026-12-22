@@ -159,6 +159,8 @@ public sealed partial class SdlcExecutionStageHandler(
             return;
         }
 
+        // FR-636: keeps a step's own job (a retried dead letter) out of the step's worktree meanwhile.
+        using var working = await stepRuns.EnterAsync(project.Id, step.Id, cancellationToken, stoppable: false);
         await RunStepAsync(job, project, planId, step, steps, resuming, cancellationToken);
     }
 
@@ -190,6 +192,10 @@ public sealed partial class SdlcExecutionStageHandler(
             }
 
             newAttempt = begun;
+        }
+        else if (job.StepId is not null && !await MayResumeStepJobAsync(project.Id, cancellationToken))
+        {
+            return;
         }
 
         if (existing is not null)

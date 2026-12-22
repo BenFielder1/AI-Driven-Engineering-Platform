@@ -24,8 +24,23 @@ public class StepRunRegistryTests
         Assert.True(run.Stopped);
         Assert.False(stopping.IsCompleted);
         run.Dispose();
-        Assert.True(await stopping);
-        Assert.False(await _registry.StopAsync(_step));
+        Assert.Equal(StepStop.Stopped, await stopping);
+        Assert.Equal(StepStop.NotRunning, await _registry.StopAsync(_step));
+    }
+
+    [Fact]
+    public async Task FR636_The_job_that_runs_one_step_at_a_time_keeps_others_out_and_is_not_stopped()
+    {
+        var run = await _registry.EnterAsync(_project, _step, Ct, stoppable: false);
+        var stepJob = _registry.EnterAsync(_project, _step, Ct);
+
+        Assert.Equal(StepStop.LeftAlone, await _registry.StopAsync(_step));
+        await _registry.StopProjectAsync(_project);
+        Assert.False(run.Token.IsCancellationRequested);
+        Assert.False(stepJob.IsCompleted);
+
+        run.Dispose();
+        (await stepJob).Dispose();
     }
 
     [Fact]

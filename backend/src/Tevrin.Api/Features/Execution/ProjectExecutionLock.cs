@@ -7,7 +7,22 @@ namespace Tevrin.Api.Features.Execution;
 /// <summary>
 /// FR-636: serialises the decisions about one project's steps in the database: a row lock on the project, held until the
 /// transaction ends. Short work only: never held during a model call, a fetch or a push. It doesn't block foreign keys to the
-/// project and doesn't change its <c>xmin</c>. A job row is always locked before the project, never after.
+/// project and doesn't change its <c>xmin</c>.
+/// <para>
+/// <b>Lock order.</b> Whoever needs several takes them in this order, and waits for none of an earlier number while holding a
+/// later one:
+/// </para>
+/// <list type="number">
+/// <item>the step's run (<see cref="StepRunRegistry"/>). Stopping a step waits for it to leave, so a stop comes after the
+/// caller's commit, with nothing held;</item>
+/// <item>the project's turn to join (<see cref="StepJoinTurns"/>);</item>
+/// <item>the working copy's lock (inside <c>IWorkingCopies</c> and <c>IStepCheckouts</c>), held for up to minutes by a fetch, a
+/// clone or a push. So no git call is made under 4 or 5; the join takes 5 inside 3 (<c>StepJoinGuard</c>);</item>
+/// <item>a job's row (the worker's completion and its hooks, a rollback, a dead letter's retry);</item>
+/// <item>the project's row: this lock, or an update of the project.</item>
+/// </list>
+/// One save goes the other way: approving an artifact updates the project and cancels queued jobs together. A worker holds none
+/// of those rows while it waits, unless it claimed and finished one meanwhile; PostgreSQL then ends one of the two.
 /// </summary>
 public static class ProjectExecutionLock
 {

@@ -24,8 +24,9 @@ public sealed partial class StepEditsCleaner(IStepCheckouts checkouts, StepRunRe
     {
         ArgumentNullException.ThrowIfNull(step);
 
-        // A running step still works in its checkout. If its own job runs it, that is stopped after the commit; else the job
-        // finds the step changed and drops the checkout itself. A completed one dropped its checkout when it joined.
+        // A step in progress may still work in its checkout. If its own job runs it, that is stopped after the commit; the job
+        // that runs one step at a time finds the step changed and drops the checkout itself; and one whose job only waits for a
+        // retry leaves it to us. A completed step dropped its checkout when it joined.
         if (step.Status == StepStatus.InProgress)
         {
             Stop(step.ProjectId, step.Id);
@@ -60,8 +61,8 @@ public sealed partial class StepEditsCleaner(IStepCheckouts checkouts, StepRunRe
     /// <summary>After the caller's commit: stops the steps that run, then removes the checkouts and checkpoints of the forgotten steps.</summary>
     public async Task DropForgottenAsync()
     {
-        var stopped = await Task.WhenAll(_stopped.Select(async s => (Step: s, WasRunning: await runs.StopAsync(s.StepId))));
-        _forgotten.UnionWith(stopped.Where(s => s.WasRunning).Select(s => s.Step));
+        var stopped = await Task.WhenAll(_stopped.Select(async s => (Step: s, Found: await runs.StopAsync(s.StepId))));
+        _forgotten.UnionWith(stopped.Where(s => s.Found != StepStop.LeftAlone).Select(s => s.Step));
         _stopped.Clear();
         foreach (var (projectId, stepId) in _forgotten)
         {

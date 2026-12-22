@@ -3,7 +3,8 @@ namespace Tevrin.Domain.Execution;
 /// <summary>
 /// What the scheduler reads about a project before it starts steps (FR-636). <see cref="JobSteps"/> are the numbers of the
 /// steps with a queued or running job of their own; <see cref="DispatcherActive"/>: another execution job that names no step
-/// is queued or running. <see cref="OnHold"/>: a step's job ended without succeeding, and nobody has started execution since.
+/// is queued or running. <see cref="HeldBy"/>: steps whose job ended without succeeding, with nobody starting execution since.
+/// <see cref="ReplacedPlanActive"/>: a job of a step that isn't in the plan any more is still active.
 /// </summary>
 public sealed record StepDispatchFacts(
     IReadOnlyList<StepState> Steps,
@@ -11,7 +12,11 @@ public sealed record StepDispatchFacts(
     bool DispatcherActive,
     bool Paused,
     StepStartLimits Limits,
-    bool OnHold = false);
+    IReadOnlyList<int>? HeldBy = null,
+    bool ReplacedPlanActive = false)
+{
+    public bool OnHold => HeldBy is { Count: > 0 };
+}
 
 public enum StepDispatchMode
 {
@@ -42,7 +47,7 @@ public static class StepDispatchRules
     public static StepDispatch Decide(StepDispatchFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        if (facts.DispatcherActive)
+        if (facts.DispatcherActive || facts.ReplacedPlanActive)
         {
             return StepDispatch.Wait;
         }

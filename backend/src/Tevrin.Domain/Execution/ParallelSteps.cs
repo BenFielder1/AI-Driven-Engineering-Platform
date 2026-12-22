@@ -3,8 +3,15 @@ using Tevrin.Domain.Stack;
 
 namespace Tevrin.Domain.Execution;
 
-/// <summary>What limits new starts (§4.137): the project's setting (1 to 3), and whether a provider rate limit is still in force.</summary>
-public sealed record StepStartLimits(int MaxParallelSteps, bool RateLimited = false);
+/// <summary>
+/// What limits new starts (§4.137): the project's setting (1 to 3), whether a provider rate limit is still in force, and
+/// whether the disk is too full for steps beside each other (§9.3). <see cref="HeldBy"/> are the steps whose jobs failed for
+/// good: then nothing starts until somebody starts execution again.
+/// </summary>
+public sealed record StepStartLimits(int MaxParallelSteps, bool RateLimited = false, bool LowDiskSpace = false)
+{
+    public IReadOnlyList<int> HeldBy { get; init; } = [];
+}
 
 /// <summary>Why a step isn't started (FR-638).</summary>
 public enum StepWaitKind
@@ -23,6 +30,12 @@ public enum StepWaitKind
 
     /// <summary>As many steps run as may run at once.</summary>
     Limit = 4,
+
+    /// <summary>Too little disk space is free for another worktree, so steps run one at a time (§9.3).</summary>
+    DiskSpace = 5,
+
+    /// <summary>A step's job failed for good, and nobody has started execution since.</summary>
+    OnHold = 6,
 }
 
 /// <summary>FR-638: why a step waits, in words that follow "Step 4 waits:", and the steps it waits for.</summary>
@@ -47,6 +60,12 @@ public static class ParallelSteps
 
     public const int MaxSetting = 3;
 
+    /// <summary>§9.3: below this much free disk space (1 GB) no step starts beside another.</summary>
+    public const long MinFreeDiskBytes = 1L << 30;
+
+    /// <summary>Whether <paramref name="freeBytes"/> is too little for steps beside each other; unknown (<c>null</c>) isn't.</summary>
+    public static bool IsLowDiskSpace(long? freeBytes) => freeBytes < MinFreeDiskBytes;
+
     /// <summary>
     /// The steps to start now, in start order. With a setting of 1, or an older plan (<see cref="RunsOneAtATime"/>), it is the
     /// step <see cref="StepRules.NextStep"/> picks.
@@ -57,7 +76,7 @@ public static class ParallelSteps
         ArgumentNullException.ThrowIfNull(limits);
         ArgumentOutOfRangeException.ThrowIfLessThan(limits.MaxParallelSteps, MinSetting);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(limits.MaxParallelSteps, MaxSetting);
-        if (limits.RateLimited || steps.Any(s => s.Status == StepStatus.Blocked))
+        if (limits.RateLimited || limits.HeldBy.Count > 0 || steps.Any(s => s.Status == StepStatus.Blocked))
         {
             return [];
         }
@@ -74,10 +93,11 @@ public static class ParallelSteps
             return running.Count == 0 ? [alone.Number] : [];
         }
 
+        var most = limits.LowDiskSpace ? 1 : limits.MaxParallelSteps;
         var starts = new List<int>();
         foreach (var step in ReadyInOrder(steps))
         {
-            if (running.Count >= limits.MaxParallelSteps)
+            if (running.Count >= most)
             {
                 break;
             }
@@ -196,6 +216,11 @@ public static class ParallelSteps
             return new StepWait(StepWaitKind.BlockedStep, blocked, $"{StepList(blocked)} {(blocked.Count == 1 ? "is" : "are")} blocked");
         }
 
+        if (limits.HeldBy.Count > 0)
+        {
+            return new StepWait(StepWaitKind.OnHold, limits.HeldBy, $"execution stopped because {StepList(limits.HeldBy)} failed; start it again to go on");
+        }
+
         if (limits.RateLimited)
         {
             return new StepWait(StepWaitKind.RateLimit, [], "the provider's rate limit has been reached");
@@ -210,6 +235,11 @@ public static class ParallelSteps
         if (!oneAtATime && active.Select(a => (a.Number, Reason: Clash(step, a))).FirstOrDefault(c => c.Reason is not null) is { Reason: { } reason } clash)
         {
             return new StepWait(StepWaitKind.Clash, [clash.Number], reason);
+        }
+
+        if (!oneAtATime && limits.LowDiskSpace && active.Count < limits.MaxParallelSteps)
+        {
+            return new StepWait(StepWaitKind.DiskSpace, [.. active.Select(a => a.Number)], "less than 1 GB of disk space is free, so steps run one at a time");
         }
 
         IReadOnlyList<int> running = [.. active.Select(a => a.Number)];

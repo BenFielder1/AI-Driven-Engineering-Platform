@@ -128,7 +128,7 @@ internal sealed partial class WorkingCopies : IStepCheckouts
     }
 
     public Task<StepJoinResult> JoinAsync(
-        Guid projectId, string branch, Guid stepId, string checkpoint, StepCommitMessage message, CancellationToken cancellationToken, string? expectedHead = null)
+        Guid projectId, string branch, Guid stepId, string checkpoint, StepCommitMessage message, CancellationToken cancellationToken, string? expectedHead = null, StepJoinGuard? guard = null)
     {
         RequireBranchName(branch);
         RequireRevision(checkpoint);
@@ -138,7 +138,9 @@ internal sealed partial class WorkingCopies : IStepCheckouts
             throw new ArgumentException("The message must carry the step's trailer.", nameof(message));
         }
 
-        return WithLockAsync(projectId, async () =>
+        return WithLockAsync(projectId, () => guard is null ? JoinCoreAsync() : guard(JoinCoreAsync));
+
+        async Task<StepJoinResult> JoinCoreAsync()
         {
             var root = RequireRepository(projectId);
             if (await FindCoreAsync(root, branch, stepId, cancellationToken) is { } existing)
@@ -190,7 +192,7 @@ internal sealed partial class WorkingCopies : IStepCheckouts
             LogCommitted(logger, projectId, stepId, commit, branch);
             var joined = await FindCoreAsync(root, branch, stepId, CancellationToken.None);
             return new StepJoinResult(StepJoinStatus.Joined, joined! with { AlreadyCommitted = false }, []);
-        });
+        }
     }
 
     public Task<StepJoinPreview> PreviewJoinAsync(Guid projectId, string branch, string checkpoint, CancellationToken cancellationToken)

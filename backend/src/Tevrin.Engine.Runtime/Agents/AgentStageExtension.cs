@@ -74,6 +74,12 @@ public abstract class AgentStageExtension
         Task.FromResult(options);
 
     /// <summary>
+    /// Whether a cancelled call of a run that stays <c>running</c> for the queue records the tokens of the turns it finished
+    /// (default: no). They are added once, with <see cref="AgentRunCommitPoint.KeptRunning"/>; a later delivery adds only its own.
+    /// </summary>
+    public virtual bool RecordsInterruptedCall(AgentAttempt attempt) => false;
+
+    /// <summary>
     /// FR-311: observes one attempt of <paramref name="request"/> from before step 1 to its end, e.g. a log scope or a
     /// trace span (default: none). Called once the pipeline is known.
     /// </summary>

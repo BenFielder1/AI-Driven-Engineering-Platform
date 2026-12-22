@@ -35,9 +35,10 @@ public sealed class ExecutionContinuationHook(StepScheduler scheduler) : IJobSuc
 /// forever. The step's attempt is over, so it becomes <c>rejected</c> with its attempt count kept
 /// (<see cref="StepRules.AbandonAttempt"/>) and a <c>STEP_REJECTED</c> event (<c>interrupted: true</c>); starting execution
 /// again retries it. FR-636: a job that names a step touches only that one. For a job that names none, nothing changes while
-/// another such job of the project is still running, and steps that have a job of their own are left to it.
+/// another such job of the project is still running, and steps that have a job of their own are left to it. A step's job that
+/// was stopped because its plan was replaced schedules the new plan's steps, as the job without a step picks them up on its retry.
 /// </summary>
-public sealed partial class ExecutionJobEndedHook(TimeProvider time, ILogger<ExecutionJobEndedHook> logger) : IJobEndedHook
+public sealed partial class ExecutionJobEndedHook(StepScheduler scheduler, TimeProvider time, ILogger<ExecutionJobEndedHook> logger) : IJobEndedHook
 {
     public async Task OnJobEndedAsync(IEngineDbContext engineDb, JobEnded job, CancellationToken cancellationToken)
     {
@@ -95,6 +96,11 @@ public sealed partial class ExecutionJobEndedHook(TimeProvider time, ILogger<Exe
                 SystemActor.Name,
                 now);
             LogAbandoned(logger, step.StepNumber, step.Attempt, job.JobId);
+        }
+
+        if (job.StepId is { } own && !await db.ExecutionSteps.AsNoTracking().AnyAsync(s => s.Id == own && s.Status != StepStatus.Invalidated, cancellationToken))
+        {
+            await scheduler.ScheduleAsync(projectId, job.JobId, continueOne: true, cancellationToken);
         }
     }
 

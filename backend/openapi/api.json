@@ -47267,7 +47267,9 @@
           "blocked_step",
           "rate_limit",
           "clash",
-          "limit"
+          "limit",
+          "disk_space",
+          "on_hold"
         ],
         "description": "Why a step isn't started (FR-638)."
       },

@@ -1,21 +1,17 @@
-using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Api.Features.Admin;
 using Tevrin.Api.Features.Execution;
-using Tevrin.Api.Features.Projects;
 using Tevrin.Api.Features.Rollback;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Sdlc;
-using Tevrin.Engine.Runtime.Llm;
 using Tevrin.Infrastructure.Git;
-using Tevrin.Infrastructure.Persistence;
 using Tevrin.IntegrationTests.Support;
+using static Tevrin.IntegrationTests.Support.ParallelRuns;
 using static Tevrin.IntegrationTests.Support.StepConversations;
 
 namespace Tevrin.IntegrationTests.Execution;
@@ -27,7 +23,6 @@ namespace Tevrin.IntegrationTests.Execution;
 [Collection(ApiTestGroup.Name)]
 public sealed class ParallelExecutionTests(TevrinApiFactory factory)
 {
-    private const string App = "src/App.tsx";
     private const string Secret = "const key = 'AKIAIOSFODNN7EXAMPLE';\n";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -117,8 +112,12 @@ public sealed class ParallelExecutionTests(TevrinApiFactory factory)
         var one = Deliver(run, 1);
         await actors.HeldAsync(1);
 
+        await PostAsync(run, "start");
+        await PostAsync(run, "start");
+        Assert.Equal([2], await QueuedStepsAsync(run)); // already running: nothing new, not even the job that names no step
         await PostAsync(run, "pause");
-        await PostAsync(run, "resume");
+        await PostAsync(run, "start");
+        await PostAsync(run, "start");
         await DispatchAsync(run);
 
         Assert.Equal([2], await QueuedStepsAsync(run));
@@ -427,8 +426,10 @@ public sealed class ParallelExecutionTests(TevrinApiFactory factory)
     [Fact]
     public async Task FR636_FR632_After_a_restart_each_interrupted_step_goes_on_from_its_own_edits()
     {
-        using var actors = new StepActors(Edits) { Crash = (1, 1) };
-        var run = await StartAsync(actors, Independent(2), atOnce: 2);
+        // Only the first run of step 1 writes first.js, so it can only come from the checkpoint.
+        using var actors = new StepActors((step, run) => (step, run) == (1, 1) ? [.. Edits(1, 1), Write("src/first.js", "// saved\n")] : Edits(step, run)) { Crash = (1, 1) };
+        PlanStep[] plan = [Step(1, [], "src/part1.js") with { Files = [new("src/part1.js", FileAction.Create), new("src/first.js", FileAction.Create)] }, Step(2, [], "src/part2.js")];
+        var run = await StartAsync(actors, plan, atOnce: 2);
         using var _ = run.Fixture;
         await DispatchAsync(run);
         var interrupted = (await QueuedAsync(run)).Single(j => run.Number(j) == 1);
@@ -440,157 +441,9 @@ public sealed class ParallelExecutionTests(TevrinApiFactory factory)
 
         Assert.All(await StepsAsync(run), s => Assert.Equal((StepStatus.Completed, 1), (s.Status, s.Attempt)));
         Assert.Equal([1, 2], (await CommittedAsync(run)).Order());
+        Assert.Equal(("// saved\n", "// 1.2\n"), (await ReadAsync(run, "src/first.js"), await ReadAsync(run, "src/part1.js")));
     }
 
-    // ---------- helpers ----------
-
-    private sealed record Started(WebApplicationFactory<Program> App, ProjectFixture Fixture, IReadOnlyDictionary<Guid, int> Numbers)
-    {
-        public Guid Id => Fixture.Project.Id;
-
-        public int? Number(Job job) => job.StepId is { } id ? Numbers[id] : null;
-    }
-
-    private static PlanStep Step(int number, int[] dependencies, string path, FileAction action = FileAction.Create) =>
-        new(number, $"Part {number}", StepActors.Task(number), [new DeclaredFile(path, action)], dependencies);
-
-    private static PlanStep[] Independent(int count) => [.. Enumerable.Range(1, count).Select(n => Step(n, [], $"src/part{n}.js"))];
-
-    /// <summary>§4.137's example: 3 and 4 both change App.tsx.</summary>
-    private static PlanStep[] Example() =>
-    [
-        Step(1, [], App),
-        Step(2, [1], "src/part2.js"),
-        Step(3, [1], App, FileAction.Modify),
-        Step(4, [1], App, FileAction.Modify),
-        Step(5, [2, 3, 4], "src/part5.js"),
-    ];
-
-    /// <summary>Each step writes its number and run into its file.</summary>
-    private static FakeToolCall[] ExampleEdits(int step, int run) => [Write(step is 2 or 5 ? $"src/part{step}.js" : App, $"// {step}.{run}\n")];
-
-    private static FakeToolCall[] Edits(int step, int run) => [Write($"src/part{step}.js", $"// {step}.{run}\n")];
-
-    /// <summary>A project in execution with <paramref name="plan"/> locked, started: the job that names no step is queued.</summary>
-    private async Task<Started> StartAsync(StepActors actors, PlanStep[] plan, int atOnce, bool planFields = true)
-    {
-        var app = WithConversation(factory, actors);
-        var fixture = await ProjectApi.FixtureAsync(factory);
-        var id = fixture.Project.Id;
-        await LifecycleSeed.SetProjectAsync(factory, id, Phase.Execution, 4, ApprovalMode.Advisory);
-        await LifecycleSeed.AddArtifactAsync(factory, id, SdlcArtifacts.ProjectRequest, content: "# Parts\n\n## Summary\nMake parts.");
-        await LifecycleSeed.AddArtifactAsync(factory, id, SdlcArtifacts.TechnicalSpecification, content: "# Spec\n\n## Functional Requirements\n### FR-1 Parts\nMake them.\n");
-        var artifact = await LifecycleSeed.AddArtifactAsync(factory, id, SdlcArtifacts.ImplementationPlan, content: PlanDocument.Render(SdlcArtifacts.ImplementationPlan, plan));
-        var steps = plan.Select(p => new ExecutionStep
-        {
-            ProjectId = id,
-            PlanArtifactId = artifact.Id,
-            StepNumber = p.Number,
-            Title = p.Title,
-            Task = p.Task,
-            DeclaredFiles = p.Files,
-            Dependencies = p.Dependencies,
-            Covers = ["FR-1"],
-            Reads = planFields ? [] : null,
-            Status = StepStatus.Pending,
-        }).ToList();
-        await ProjectApi.WithDbAsync(factory, async db =>
-        {
-            db.ExecutionSteps.AddRange(steps);
-            await db.SaveChangesAsync(Ct);
-            return await db.Projects.Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.MaxParallelSteps, atOnce), Ct);
-        });
-        var run = new Started(app, fixture, steps.ToDictionary(s => s.Id, s => s.StepNumber));
-        await PostAsync(run, "start");
-        return run;
-    }
-
-    private static async Task SetAtOnceAsync(Started run, int atOnce) =>
-        await ProjectApi.ReadAsync<ProjectDto>(await ProjectApi.PatchAsync(run.Fixture.Owner.Client, run.Fixture.Path, new { maxParallelSteps = atOnce }));
-
-    private static async Task PostAsync(Started run, string action) =>
-        await ProjectApi.ReadAsync<ExecutionStateDto>(
-            await run.Fixture.Contributor.Client.PostAsJsonAsync($"{run.Fixture.Path}/execution/{action}", new { }, Ct), HttpStatusCode.Accepted);
-
-    private static async Task<List<Job>> QueuedAsync(Started run) =>
-        [.. (await LifecycleSeed.JobsAsync(run.App, run.Id)).Where(j => j.Type == SdlcJobTypes.Execution && j.Status == JobStatus.Queued)];
-
-    /// <summary>The numbers of the steps with a queued job, and that no other execution job is queued.</summary>
-    private static async Task<List<int>> QueuedStepsAsync(Started run) => [.. (await QueuedAsync(run)).Select(j => run.Number(j)!.Value).Order()];
-
-    /// <summary>Delivers the job that names no step; the steps that have a queued job afterwards.</summary>
-    private static async Task<List<int>> DispatchAsync(Started run)
-    {
-        await AgentJobs.RunAsync(run.App, (await QueuedAsync(run)).Single(j => j.StepId is null));
-        return await QueuedStepsAsync(run);
-    }
-
-    /// <summary>Delivers the queued job of a step on another thread, as the worker does.</summary>
-    private static async Task Deliver(Started run, int number)
-    {
-        var job = (await QueuedAsync(run)).Single(j => run.Number(j) == number);
-        await Task.Run(() => AgentJobs.RunAsync(run.App, job), Ct);
-    }
-
-    /// <summary>Delivers every execution job that is queued now, at once.</summary>
-    private static async Task RunAllAsync(Started run) =>
-        await Task.WhenAll((await QueuedAsync(run)).Select(job => Task.Run(() => AgentJobs.RunAsync(run.App, job), Ct)));
-
-    /// <summary>Puts a failed job back as the worker does for a retry, with the error its handler gave.</summary>
-    private static Task<int> RequeueAsync(Started run, Job job, DateTimeOffset runAfter) =>
-        ProjectApi.WithDbAsync(run.App, db => db.Jobs.Where(j => j.Id == job.Id).ExecuteUpdateAsync(
-            s => s.SetProperty(j => j.Status, JobStatus.Queued).SetProperty(j => j.RunAfter, runAfter).SetProperty(j => j.CompletedAt, (DateTimeOffset?)null), Ct));
-
-    /// <summary>Like the worker after a dead letter: its ended hooks.</summary>
-    private static async Task EndAsync(Started run, Job job)
-    {
-        await using var scope = run.App.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<TevrinDbContext>();
-        foreach (var hook in scope.ServiceProvider.GetServices<IJobEndedHook>())
-        {
-            await hook.OnJobEndedAsync(db, new JobEnded(job.Id, job.Type, run.Id, DeadLettered: true, ErrorCodes.ProviderError, job.StepId), Ct);
-        }
-
-        await db.SaveChangesAsync(Ct);
-    }
-
-    private static Task<List<ExecutionStep>> StepsAsync(Started run) =>
-        ProjectApi.WithDbAsync(run.App, db => db.ExecutionSteps.AsNoTracking().Where(s => s.ProjectId == run.Id).OrderBy(s => s.StepNumber).ToListAsync(Ct));
-
-    private static async Task<ExecutionStep> StepAsync(Started run, int number) => (await StepsAsync(run)).Single(s => s.StepNumber == number);
-
-    private static async Task<ExecutionStepsDto> StepsDtoAsync(Started run) =>
-        await ProjectApi.ReadAsync<ExecutionStepsDto>(await run.Fixture.Viewer.Client.GetAsync(new Uri($"{run.Fixture.Path}/execution/steps", UriKind.Relative), Ct));
-
-    private static Task<string> BranchAsync(Started run) =>
-        ProjectApi.WithDbAsync(run.App, db => db.ReleaseVersions.AsNoTracking().Where(v => v.ProjectId == run.Id && v.BranchName != null).Select(v => v.BranchName!).SingleAsync(Ct));
-
-    private static async Task<string> GitAsync(Started run, params string[] arguments)
-    {
-        var root = run.App.Services.GetRequiredService<IWorkingCopies>().PathFor(run.Id);
-        var result = await run.App.Services.GetRequiredService<IGitCli>().RunAsync(root, arguments, Ct);
-        Assert.True(result.Succeeded, result.StandardError);
-        return result.StandardOutput;
-    }
-
-    /// <summary>The numbers of the steps with a commit on the branch, oldest first, by their trailers.</summary>
-    private static async Task<List<int>> CommittedAsync(Started run)
-    {
-        var log = await GitAsync(run, "log", "--reverse", "--format=%B", await BranchAsync(run), "--");
-        return [.. log.Split('\n').SelectMany(line => run.Numbers.Where(n => line.Trim() == CodeGeneration.StepTrailerLine(n.Key)).Select(n => n.Value))];
-    }
-
-    private static async Task CommitAsync(Started run, string path, string content)
-    {
-        var id = Guid.CreateVersion7();
-        await run.App.Services.GetRequiredService<IWorkingCopies>().CommitStepAsync(
-            run.Id, await BranchAsync(run), id, [new ProducedFile(path, content)], CodeGeneration.CommitMessage(0, "Elsewhere", [path], id), Ct);
-    }
-
-    private static async Task<string?> ReadAsync(Started run, string path)
-    {
-        var copies = run.App.Services.GetRequiredService<IWorkingCopies>();
-        var head = await copies.ResolveCommitAsync(run.Id, $"refs/heads/{await BranchAsync(run)}", Ct);
-        return (await copies.ReadTextAtCommitAsync(run.Id, head!, [path], 1_000_000, Ct)).GetValueOrDefault(path);
-    }
+    private Task<Started> StartAsync(StepActors actors, PlanStep[] plan, int atOnce, bool planFields = true) =>
+        ParallelRuns.StartAsync(factory, actors, plan, atOnce, planFields);
 }

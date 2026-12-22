@@ -266,6 +266,44 @@ public class ParallelStepsTests
         Assert.Equal(requeued, StepRules.RequeueOnRollback(status, joinFailures));
 
     [Fact]
+    public void FR636_FR638_With_too_little_disk_space_steps_run_one_at_a_time()
+    {
+        var limits = AtMost(3) with { LowDiskSpace = true };
+        StepState[] steps = [Pending(1, [], "a.ts"), Pending(2, [], "b.ts"), Pending(3, [], "a.ts")];
+
+        Assert.Equal([1], ParallelSteps.NextStarts(steps, limits));
+        steps[0] = steps[0] with { Status = StepStatus.InProgress };
+        Assert.Empty(ParallelSteps.NextStarts(steps, limits));
+        var waits = ParallelSteps.Progress(steps, limits).Steps;
+        Assert.Equal((StepWaitKind.DiskSpace, "less than 1 GB of disk space is free, so steps run one at a time"), (waits[1].Wait!.Kind, waits[1].Wait!.Reason));
+        Assert.Equal([1], waits[1].Wait!.Steps);
+        Assert.Equal(StepWaitKind.Clash, waits[2].Wait!.Kind); // more space wouldn't help it
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(1024L * 1024 * 1024, false)]
+    [InlineData((1024L * 1024 * 1024) - 1, true)]
+    [InlineData(0L, true)]
+    public void FR636_Less_than_1_GB_free_is_too_little_and_unknown_is_not(long? free, bool low) =>
+        Assert.Equal(low, ParallelSteps.IsLowDiskSpace(free));
+
+    [Fact]
+    public void FR638_After_a_job_failed_for_good_the_other_steps_say_that_execution_stopped()
+    {
+        var limits = AtMost(3) with { HeldBy = [1] };
+        StepState[] steps = [Step(1, StepStatus.Rejected, [], "a.ts"), Running(2, "b.ts"), Pending(3, [], "c.ts"), Pending(4, [1], "d.ts")];
+
+        Assert.Empty(ParallelSteps.NextStarts(steps, limits));
+        var waits = ParallelSteps.Progress(steps, limits).Steps;
+        Assert.Equal((StepWaitKind.OnHold, "execution stopped because step 1 failed; start it again to go on"), (waits[2].Wait!.Kind, waits[2].Wait!.Reason));
+        Assert.Equal([1], waits[2].Wait!.Steps);
+        Assert.Equal(StepWaitKind.OnHold, waits[0].Wait!.Kind);
+        Assert.Null(waits[1].Wait);
+        Assert.Equal(StepWaitKind.Dependencies, waits[3].Wait!.Kind);
+    }
+
+    [Fact]
     public void FR637_A_step_that_runs_alone_waits_for_the_others_and_holds_new_ones()
     {
         var alone = Pending(2, [], "b.ts") with { JoinFailures = 2 };

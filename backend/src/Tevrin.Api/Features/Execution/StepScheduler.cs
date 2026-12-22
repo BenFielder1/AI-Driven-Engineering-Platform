@@ -9,6 +9,7 @@ using Tevrin.Domain.Sdlc;
 using Tevrin.Domain.Stack;
 using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Engine.Runtime.Jobs;
+using Tevrin.Infrastructure.Git;
 using Tevrin.Infrastructure.Persistence;
 
 namespace Tevrin.Api.Features.Execution;
@@ -25,7 +26,7 @@ public sealed record StepScheduleState(Guid PlanId, IReadOnlyList<ExecutionStep>
 /// can't both start the same step or start too many. It runs in the execution job that names no step, and again whenever an
 /// execution job ends.
 /// </summary>
-public sealed partial class StepScheduler(TevrinDbContext db, JobEnqueuer jobs, VersionStackLoader stacks, TimeProvider time, ILogger<StepScheduler> logger)
+public sealed partial class StepScheduler(TevrinDbContext db, JobEnqueuer jobs, VersionStackLoader stacks, IWorkspaceDisk disk, TimeProvider time, ILogger<StepScheduler> logger)
 {
     /// <summary>
     /// Queues what starts now: a job per step, or with <paramref name="continueOne"/> the next job that runs one step at a time
@@ -118,6 +119,19 @@ public sealed partial class StepScheduler(TevrinDbContext db, JobEnqueuer jobs, 
         await ReadAsync(projectId, jobId, stack, cancellationToken) is { BudgetUsedUp: false } state
         && StepDispatchRules.MayStart(state.Facts, stepNumber);
 
+    /// <summary>
+    /// Whether the step's own job may go on with a step that is in progress, read under the lock the caller holds: not while the
+    /// job that runs one step at a time works, because it may be on this very step (after a dead letter was retried, say).
+    /// </summary>
+    public async Task<bool> MayResumeAsync(Guid projectId, CancellationToken cancellationToken) =>
+        (await db.ReadStateAsync(projectId, cancellationToken))?.Phase == Phase.Execution
+        && !await db.Jobs.AsNoTracking().AnyAsync(
+            j => j.ProjectId == projectId && j.Type == SdlcJobTypes.Execution && j.StepId == null && j.Status == JobStatus.Running, cancellationToken);
+
+    /// <summary>Whether a step's job failed for good and nobody has started execution since.</summary>
+    public async Task<bool> IsOnHoldAsync(Guid projectId, CancellationToken cancellationToken) =>
+        await ReadAsync(projectId, exceptJobId: null, stack: null, cancellationToken) is { Facts.OnHold: true };
+
     /// <summary>FR-638: why the steps of <paramref name="planId"/> wait, by step id. Empty unless it is the plan being executed.</summary>
     public async Task<IReadOnlyDictionary<Guid, StepWait>> WaitsAsync(Guid projectId, Guid planId, CancellationToken cancellationToken)
     {
@@ -126,7 +140,8 @@ public sealed partial class StepScheduler(TevrinDbContext db, JobEnqueuer jobs, 
             return new Dictionary<Guid, StepWait>();
         }
 
-        var byNumber = ParallelSteps.Progress(StepDispatchRules.WithJobs(state.Facts), state.Facts.Limits).Steps.ToDictionary(s => s.Number, s => s.Wait);
+        var limits = state.Facts.Limits with { HeldBy = state.Facts.HeldBy ?? [] };
+        var byNumber = ParallelSteps.Progress(StepDispatchRules.WithJobs(state.Facts), limits).Steps.ToDictionary(s => s.Number, s => s.Wait);
         return state.Steps.Where(s => byNumber[s.StepNumber] is not null).ToDictionary(s => s.Id, s => byNumber[s.StepNumber]!);
     }
 
@@ -162,32 +177,40 @@ public sealed partial class StepScheduler(TevrinDbContext db, JobEnqueuer jobs, 
             [.. steps.Where(s => withJob.Contains(s.Id)).Select(s => s.StepNumber)],
             DispatcherActive: active.Any(j => j.StepId is null),
             project.ExecutionPaused,
-            new StepStartLimits(project.MaxParallelSteps, rateLimited),
-            await IsOnHoldAsync(projectId, [.. steps.Where(s => s.Status is StepStatus.Pending or StepStatus.Rejected && !withJob.Contains(s.Id)).Select(s => s.Id)], cancellationToken));
+            new StepStartLimits(project.MaxParallelSteps, rateLimited, project.MaxParallelSteps > ParallelSteps.MinSetting && ParallelSteps.IsLowDiskSpace(disk.FreeBytes())),
+            await HeldByAsync(projectId, [.. steps.Where(s => s.Status is StepStatus.Pending or StepStatus.Rejected && !withJob.Contains(s.Id))], cancellationToken),
+            ReplacedPlanActive: withJob.Any(id => steps.All(s => s.Id != id)));
         return new StepScheduleState(planId, steps, facts, project.TokenBudget, project.TokensUsed);
     }
 
     /// <summary>
-    /// Whether the newest job of a step that still has to run ended without succeeding after execution was last started. As with
+    /// The steps that still have to run and whose newest job ended without succeeding after execution was last started. As with
     /// one step at a time, execution then stops until somebody starts it or retries the dead letter.
     /// </summary>
-    private async Task<bool> IsOnHoldAsync(Guid projectId, List<Guid> openSteps, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<int>> HeldByAsync(Guid projectId, List<ExecutionStep> openSteps, CancellationToken cancellationToken)
     {
         if (openSteps.Count == 0)
         {
-            return false;
+            return [];
         }
 
+        var ids = openSteps.Select(s => s.Id).ToList();
         var ended = await db.Jobs.AsNoTracking()
-            .Where(j => j.ProjectId == projectId && j.Type == SdlcJobTypes.Execution && j.StepId != null && openSteps.Contains(j.StepId.Value))
+            .Where(j => j.ProjectId == projectId && j.Type == SdlcJobTypes.Execution && j.StepId != null && ids.Contains(j.StepId.Value))
             .Select(j => new { j.StepId, j.Status, j.CreatedAt, j.CompletedAt })
             .ToListAsync(cancellationToken);
         var failed = ended.GroupBy(j => j.StepId)
             .Select(g => g.MaxBy(j => j.CreatedAt)!)
             .Where(j => j.Status is JobStatus.Dead or JobStatus.Failed)
             .ToList();
-        return failed.Count > 0
-            && (await LastDispatcherAsync(projectId, cancellationToken) is not { } started || failed.Any(j => j.CompletedAt >= started));
+        if (failed.Count == 0)
+        {
+            return [];
+        }
+
+        var started = await LastDispatcherAsync(projectId, cancellationToken) ?? DateTimeOffset.MinValue;
+        var holding = failed.Where(j => j.CompletedAt >= started).Select(j => j.StepId).ToHashSet();
+        return [.. openSteps.Where(s => holding.Contains(s.Id)).Select(s => s.StepNumber).Order()];
     }
 
     /// <summary>When the newest execution job that names no step was queued: the last time execution was started.</summary>

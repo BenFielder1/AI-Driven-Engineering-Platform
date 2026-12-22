@@ -121,6 +121,7 @@ public static class DependencyInjection
         services.AddSingleton<IWorkingCopies>(sp => sp.GetRequiredService<WorkingCopies>());
 
         // FR-630, FR-632: the execution steps' own checkouts; one instance with the working copies (same locks and identities).
+        services.AddSingleton<IWorkspaceDisk, WorkspaceDisk>();
         services.AddSingleton<IStepCheckouts>(sp => sp.GetRequiredService<WorkingCopies>());
 
         // FR-71, D-V2-9: credential-free, read-only snapshots of the working copy for the agents' repo tools.

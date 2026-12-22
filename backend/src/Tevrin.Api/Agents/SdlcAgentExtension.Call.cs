@@ -72,17 +72,20 @@ public sealed partial class SdlcAgentExtension
 
     /// <summary>
     /// FR-26, FR-71: the budget between tool turns, as of the call's start plus this run's tokens. FR-636: for a step that may
-    /// run beside others, as of now plus the tokens of every running step.
+    /// run beside others, as of now plus the tokens of every running step; what this run used before a retry is in the project's
+    /// count already, so it is taken out of that.
     /// </summary>
     public override async Task<string?> CheckToolTurnAsync(AgentAttempt attempt, LlmTurnTokens soFar, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(attempt);
         var run = attempt.AgentRun!;
-        var runTokens = (long)run.InputTokens + run.OutputTokens + soFar.InputTokens + soFar.OutputTokens;
+        var counted = (long)run.InputTokens + run.OutputTokens;
+        var live = (long)soFar.InputTokens + soFar.OutputTokens;
+        var runTokens = counted + live;
         if (CallOf(attempt).Request.Job.StepId is not null)
         {
             var project = await data.ProjectAsync(run.ProjectId, cancellationToken);
-            _callBudget = (project?.TokenBudget, (project?.TokensUsed ?? 0) + liveTokens.Report(run.ProjectId, run.Id, runTokens));
+            _callBudget = (project?.TokenBudget, (project?.TokensUsed ?? 0) - counted + liveTokens.Report(run.ProjectId, run.Id, live));
         }
 
         if (TokenBudget.CheckCanContinue(_callBudget.TokenBudget, _callBudget.TokensUsed, runTokens).IsSuccess)
@@ -92,6 +95,16 @@ public sealed partial class SdlcAgentExtension
 
         var used = _callBudget.TokensUsed + runTokens;
         return TokenBudget.CheckCanStart(_callBudget.TokenBudget, used).Error?.Message ?? "The project's token budget is used up.";
+    }
+
+    /// <summary>
+    /// FR-26, FR-637: a step's own job can be stopped in the middle of a conversation; the turns it finished were paid for. One
+    /// step at a time nothing is recorded, as in 1.0.0.
+    /// </summary>
+    public override bool RecordsInterruptedCall(AgentAttempt attempt)
+    {
+        ArgumentNullException.ThrowIfNull(attempt);
+        return CallOf(attempt).Request.Job.StepId is not null;
     }
 
     /// <summary>

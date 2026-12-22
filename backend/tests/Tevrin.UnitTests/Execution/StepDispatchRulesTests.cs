@@ -12,7 +12,7 @@ public class StepDispatchRulesTests
         new(number, status, dependencies, [$"src/{number}.js"]) { UsesPlanFields = true };
 
     private static StepDispatchFacts Facts(IReadOnlyList<StepState> steps, int atOnce = 3, int[]? jobs = null, bool dispatcher = false, bool paused = false, bool hold = false, bool limited = false) =>
-        new(steps, jobs ?? [], dispatcher, paused, new StepStartLimits(atOnce, limited), hold);
+        new(steps, jobs ?? [], dispatcher, paused, new StepStartLimits(atOnce, limited), hold ? [1] : null);
 
     [Fact]
     public void FR636_Ready_steps_each_get_a_job_up_to_the_setting()
@@ -47,6 +47,17 @@ public class StepDispatchRulesTests
         Assert.Equal(StepDispatch.OneAtATime, StepDispatchRules.Decide(Facts([Step(1), Step(2)], atOnce: 1)));
         Assert.Equal(StepDispatch.OneAtATime, StepDispatchRules.Decide(Facts([older])));
         Assert.Equal(StepDispatch.OneAtATime, StepDispatchRules.Decide(Facts([Step(1), Step(2)], atOnce: 1, paused: true)));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void FR636_A_new_plan_waits_until_the_steps_of_the_replaced_one_have_ended(int atOnce)
+    {
+        var facts = Facts([Step(1), Step(2)], atOnce);
+
+        Assert.Equal(StepDispatch.Wait, StepDispatchRules.Decide(facts with { ReplacedPlanActive = true }));
+        Assert.NotEqual(StepDispatchMode.Wait, StepDispatchRules.Decide(facts).Mode);
     }
 
     [Fact]

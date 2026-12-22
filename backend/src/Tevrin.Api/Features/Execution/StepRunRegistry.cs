@@ -26,6 +26,19 @@ public sealed class StepJoinTurns
     }
 }
 
+/// <summary>What <see cref="StepRunRegistry.StopAsync"/> found.</summary>
+public enum StepStop
+{
+    /// <summary>Nothing runs the step in this process.</summary>
+    NotRunning = 0,
+
+    /// <summary>It ran and was told to stop; it has left its worktree, or didn't in time.</summary>
+    Stopped = 1,
+
+    /// <summary>The job that runs one step at a time works on it: that isn't interrupted, and removes the worktree itself.</summary>
+    LeftAlone = 2,
+}
+
 /// <summary>
 /// §4.137: the step jobs running in this process, so a rollback, a cascade or a deleted project can stop them and wait until
 /// they have left their worktrees. On another host a step finds out at its next turn or save.
@@ -37,12 +50,15 @@ public sealed partial class StepRunRegistry(ILogger<StepRunRegistry> logger)
 
     private readonly ConcurrentDictionary<Guid, StepRun> _running = new();
 
-    /// <summary>Registers a run of the step, after waiting for an earlier one to leave its worktree. Dispose it when done.</summary>
-    public async Task<StepRun> EnterAsync(Guid projectId, Guid stepId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Registers a run of the step, after waiting for an earlier one to leave its worktree. Dispose it when done. With
+    /// <paramref name="stoppable"/> false it only keeps others out: the job that runs one step at a time is never interrupted.
+    /// </summary>
+    public async Task<StepRun> EnterAsync(Guid projectId, Guid stepId, CancellationToken cancellationToken, bool stoppable = true)
     {
         while (true)
         {
-            var run = new StepRun(this, projectId, stepId, cancellationToken);
+            var run = new StepRun(this, projectId, stepId, stoppable, cancellationToken);
             if (_running.TryAdd(stepId, run))
             {
                 return run;
@@ -56,12 +72,17 @@ public sealed partial class StepRunRegistry(ILogger<StepRunRegistry> logger)
         }
     }
 
-    /// <summary>Stops the step if it runs here and waits for it to leave. Whether it was running.</summary>
-    public async Task<bool> StopAsync(Guid stepId)
+    /// <summary>Stops the step if it runs here and waits for it to leave.</summary>
+    public async Task<StepStop> StopAsync(Guid stepId)
     {
         if (!_running.TryGetValue(stepId, out var run))
         {
-            return false;
+            return StepStop.NotRunning;
+        }
+
+        if (!run.Stoppable)
+        {
+            return StepStop.LeftAlone;
         }
 
         run.Stop();
@@ -74,7 +95,7 @@ public sealed partial class StepRunRegistry(ILogger<StepRunRegistry> logger)
             LogStillRunning(logger, stepId, StopTimeout.TotalSeconds);
         }
 
-        return true;
+        return StepStop.Stopped;
     }
 
     /// <summary>Stops every step of the project that runs here.</summary>
@@ -93,10 +114,10 @@ public sealed partial class StepRunRegistry(ILogger<StepRunRegistry> logger)
         private readonly Lock _gate = new();
         private bool _disposed;
 
-        internal StepRun(StepRunRegistry registry, Guid projectId, Guid stepId, CancellationToken cancellationToken)
+        internal StepRun(StepRunRegistry registry, Guid projectId, Guid stepId, bool stoppable, CancellationToken cancellationToken)
         {
             _registry = registry;
-            (ProjectId, StepId) = (projectId, stepId);
+            (ProjectId, StepId, Stoppable) = (projectId, stepId, stoppable);
             _cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             Token = _cancellation.Token;
         }
@@ -104,6 +125,8 @@ public sealed partial class StepRunRegistry(ILogger<StepRunRegistry> logger)
         public Guid ProjectId { get; }
 
         public Guid StepId { get; }
+
+        internal bool Stoppable { get; }
 
         /// <summary>Cancelled by the job's own token, or when the step is stopped.</summary>
         public CancellationToken Token { get; }

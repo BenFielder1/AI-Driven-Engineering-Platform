@@ -38,12 +38,14 @@ public sealed partial class ExecutionService(
     TevrinDbContext db,
     WorkingCopyPreparer preparer,
     JobEnqueuer jobs,
+    StepScheduler scheduler,
     TimeProvider time,
     ILogger<ExecutionService> logger)
 {
     /// <summary>
     /// Start: refused unless runnable (<c>PHASE_PRECONDITION_FAILED</c>) and within budget (<c>BUDGET_EXCEEDED</c>).
-    /// Clears the pause flag and queues the execution job; already running → nothing new is queued (idempotent).
+    /// Clears the pause flag and queues the execution job; already running → nothing new is queued (idempotent), unless a
+    /// step's job failed for good while others still run (FR-636): then this is what lets new steps start again.
     /// </summary>
     public async Task<Result<ExecutionStateDto>> StartAsync(Guid projectId, string actor, CancellationToken cancellationToken)
     {
@@ -62,7 +64,7 @@ public sealed partial class ExecutionService(
             return Result.Failure<ExecutionStateDto>(allowed.Error!);
         }
 
-        if (jobActive && !project.ExecutionPaused)
+        if (jobActive && !project.ExecutionPaused && !await scheduler.IsOnHoldAsync(projectId, cancellationToken))
         {
             return Result.Success(await ExecutionQueries.StateAsync(db, project, cancellationToken));
         }

@@ -231,15 +231,20 @@ public sealed partial class SdlcExecutionStageHandler
     /// </summary>
     private async Task RequireUnchangedAsync(ExecutionStep step, CancellationToken cancellationToken)
     {
-        var now = await db.ExecutionSteps.AsNoTracking()
-            .Where(s => s.Id == step.Id)
-            .Select(s => new { s.Status, s.RowVersion })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (now is null || now.Status != StepStatus.InProgress || now.RowVersion != step.RowVersion)
+        if (!await IsUnchangedAsync(step, cancellationToken))
         {
             await stepEdits.DropAsync(step.ProjectId, step.Id);
             throw StepChanged();
         }
+    }
+
+    private async Task<bool> IsUnchangedAsync(ExecutionStep step, CancellationToken cancellationToken)
+    {
+        var now = await db.ExecutionSteps.AsNoTracking()
+            .Where(s => s.Id == step.Id)
+            .Select(s => new { s.Status, s.RowVersion })
+            .FirstOrDefaultAsync(cancellationToken);
+        return now is not null && now.Status == StepStatus.InProgress && now.RowVersion == step.RowVersion;
     }
 
     /// <summary>FR-630, FR-125: exactly the declared files, without the data packs' migrations of the base commit.</summary>

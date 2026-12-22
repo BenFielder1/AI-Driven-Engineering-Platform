@@ -242,6 +242,42 @@ public sealed class StepCheckoutTests : IDisposable
     }
 
     [Fact]
+    public async Task FR637_a_guard_runs_inside_the_lock_and_decides_whether_the_step_joins()
+    {
+        var head = await RepositoryAsync();
+        var checkout = await _steps.OpenAsync(_project, _step, head, Ct);
+        Write(checkout.Path, "a.txt", "mine\n");
+        var checkpoint = (await _steps.CheckpointAsync(_project, _step, ["a.txt"], Ct))!;
+        var refused = new StepJoinResult(StepJoinStatus.BranchMoved, null, []);
+        var open = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var first = _steps.JoinAsync(_project, Branch, _step, checkpoint, Message(_step), Ct, guard: async _ =>
+        {
+            entered.SetResult();
+            await open.Task;
+            return refused;
+        });
+        await entered.Task;
+        var guarded = false;
+        var second = _steps.JoinAsync(_project, Branch, _step, checkpoint, Message(_step), Ct, guard: join =>
+        {
+            guarded = true;
+            return join();
+        });
+
+        Assert.False(guarded); // it waits for the lock before its guard runs
+        open.SetResult();
+        Assert.Same(refused, await first);
+        Assert.Equal(StepJoinStatus.Joined, (await second).Status);
+        Assert.True(guarded);
+    }
+
+    [Fact]
+    public void FR636_the_free_space_of_the_workspace_disk_is_read_before_the_folder_exists() =>
+        Assert.True(_services.GetRequiredService<IWorkspaceDisk>().FreeBytes() > 0);
+
+    [Fact]
     public async Task FR637_a_preview_of_a_change_that_does_not_fit_names_the_files()
     {
         var head = await RepositoryAsync();

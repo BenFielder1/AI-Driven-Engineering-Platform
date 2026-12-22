@@ -49,6 +49,12 @@ public enum StepJoinStatus
 public sealed record StepJoinResult(StepJoinStatus Status, StepCommitResult? Commit, IReadOnlyList<string> Conflicts);
 
 /// <summary>
+/// Runs a join inside the working copy's lock, e.g. in a database transaction that first checks the step again. A guard that
+/// doesn't call <paramref name="join"/> leaves the branch as it is, and its own result is returned.
+/// </summary>
+public delegate Task<StepJoinResult> StepJoinGuard(Func<Task<StepJoinResult>> join);
+
+/// <summary>
 /// FR-637: what a step's change would do to the branch's newest commit <see cref="Head"/>: the files it changes there, or the
 /// conflicting paths. <see cref="Changes"/> is <c>null</c> when it doesn't apply, and empty when the branch already has the change.
 /// </summary>
@@ -108,9 +114,11 @@ public interface IStepCheckouts
     /// (<see cref="CodeGeneration.CommitMessage"/>): a step whose trailer is on the branch is never committed twice. The
     /// working copy is left clean on the branch. A change that doesn't fit changes nothing. Renames are not followed. With
     /// <paramref name="expectedHead"/> (the previewed commit) it joins only while the branch is still there.
+    /// <paramref name="guard"/> runs once the project's lock is held, so it never waits for a fetch or a push. It must not call
+    /// this interface or <see cref="IWorkingCopies"/>: the lock isn't re-entrant.
     /// </summary>
     Task<StepJoinResult> JoinAsync(
-        Guid projectId, string branch, Guid stepId, string checkpoint, StepCommitMessage message, CancellationToken cancellationToken, string? expectedHead = null);
+        Guid projectId, string branch, Guid stepId, string checkpoint, StepCommitMessage message, CancellationToken cancellationToken, string? expectedHead = null, StepJoinGuard? guard = null);
 
     /// <summary>Removes the step's checkout and checkpoint, whichever exist.</summary>
     Task DropAsync(Guid projectId, Guid stepId, CancellationToken cancellationToken);

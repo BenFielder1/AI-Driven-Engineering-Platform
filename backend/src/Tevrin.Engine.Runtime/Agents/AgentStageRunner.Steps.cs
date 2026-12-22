@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Artifacts;
 using Tevrin.Engine.Domain.Common;
@@ -125,6 +126,10 @@ public sealed partial class AgentStageRunner
                 agentRun.Error = "The run was cancelled.";
                 await store.SaveChangesAsync(CancellationToken.None);
             }
+            else if (paid.InputTokens + paid.OutputTokens > 0 && extension.RecordsInterruptedCall(attempt))
+            {
+                await RecordInterruptedAsync(attempt, extension, () => RecordCallAsync(attempt, started, firstToken, executor, options, paid, meter.Requests));
+            }
 
             throw;
         }
@@ -175,6 +180,27 @@ public sealed partial class AgentStageRunner
             await hooks.OnTokensUsedAsync(attempt.Run, agentRun, (long)paid.InputTokens + paid.OutputTokens, CancellationToken.None);
         }
     }
+
+    /// <summary>
+    /// The finished turns of a cancelled call, on a run that stays <c>running</c>. A failure to save them is only logged: the
+    /// caller is stopping, and must see the cancellation.
+    /// </summary>
+    private async Task RecordInterruptedAsync(AgentAttempt attempt, AgentStageExtension extension, Func<Task> record)
+    {
+        try
+        {
+            await record();
+            attempt.AgentRun!.CompletedAt = null;
+            await CommitAsync(attempt, extension, AgentRunCommitPoint.KeptRunning, AgentRunVerdict.None, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            LogInterruptedNotRecorded(logger, ex, attempt.AgentRun!.Id);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The tokens of the interrupted agent run {AgentRunId} could not be recorded")]
+    private static partial void LogInterruptedNotRecorded(ILogger logger, Exception exception, Guid agentRunId);
 
     /// <summary>FR-315: a failed call either stays <c>running</c> (the queue retries) or fails the run and fires the failed hook.</summary>
     private async Task EndFailedCallAsync(AgentAttempt attempt, AgentStageExtension extension, AgentRunFailureDecision decision)

@@ -76,6 +76,18 @@ public sealed partial class SdlcExecutionStageHandler
             },
             cancellationToken);
 
+    /// <summary>Whether a step that is in progress may go on in its own job; it can't while another job may be working on it.</summary>
+    private async Task<bool> MayResumeStepJobAsync(Guid projectId, CancellationToken cancellationToken)
+    {
+        var may = await ProjectExecutionLock.RunAsync(db, projectId, () => scheduler.MayResumeAsync(projectId, cancellationToken), cancellationToken);
+        if (!may)
+        {
+            LogSkipped(logger, "another job works on the project's steps");
+        }
+
+        return may;
+    }
+
     /// <summary>The Guardian (FR-32) on <paramref name="changes"/>, compared with the branch's commit <paramref name="baseCommit"/>.</summary>
     private async Task<GuardianResult> CheckAsync(
         StepAttempt attempt, IReadOnlyList<StepFileChange> changes, FallbackReply? fallback, string baseCommit, IReadOnlyList<StepState> states, CancellationToken cancellationToken)
@@ -147,17 +159,26 @@ public sealed partial class SdlcExecutionStageHandler
                 }
             }
 
-            // Under the lock, so a rollback comes either before the commit (and the step is found changed) or after it.
+            // Under the project's lock, so a rollback comes either before the commit (and the step is found changed) or after it.
+            // Inside the working copy's lock, so nobody waits for the project's while a fetch or a push goes on.
             var message = CodeGeneration.CommitMessage(step.StepNumber, step.Title, changes.Select(c => c.Path), step.Id, coAuthor);
-            var joined = await ProjectExecutionLock.RunAsync(
+            var changed = false;
+            Task<StepJoinResult> IfUnchanged(Func<Task<StepJoinResult>> join) => ProjectExecutionLock.RunAsync(
                 db,
                 project.Id,
                 async () =>
                 {
-                    await RequireUnchangedAsync(step, cancellationToken);
-                    return (await Git(() => checkouts.JoinAsync(project.Id, branch, step.Id, checkpoint, message, cancellationToken, preview.Head)))!;
+                    changed = !await IsUnchangedAsync(step, cancellationToken);
+                    return changed ? new StepJoinResult(StepJoinStatus.BranchMoved, null, []) : await join();
                 },
                 cancellationToken);
+            var joined = (await Git(() => checkouts.JoinAsync(project.Id, branch, step.Id, checkpoint, message, cancellationToken, preview.Head, IfUnchanged)))!;
+            if (changed)
+            {
+                await stepEdits.DropAsync(project.Id, step.Id);
+                throw StepChanged();
+            }
+
             if (joined.Status == StepJoinStatus.BranchMoved)
             {
                 continue;

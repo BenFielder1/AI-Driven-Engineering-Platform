@@ -1,0 +1,399 @@
+using System.Net;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Tevrin.Api.Features.Admin;
+using Tevrin.Domain.Common;
+using Tevrin.Domain.Execution;
+using Tevrin.Domain.Sdlc;
+using Tevrin.Infrastructure.Git;
+using Tevrin.IntegrationTests.Support;
+using static Tevrin.IntegrationTests.Support.ParallelRuns;
+using static Tevrin.IntegrationTests.Support.StepConversations;
+
+namespace Tevrin.IntegrationTests.Execution;
+
+/// <summary>
+/// FR-636–FR-638, §4.137, §9.3: steps that run at once while a plan is replaced, a project deleted, a job repeated or lost, the
+/// disk full or the branch moved, and one run through the real <see cref="JobWorker"/>.
+/// </summary>
+[Collection(ApiTestGroup.Name)]
+public sealed class ParallelFailureTests(TevrinApiFactory factory)
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    // ---------- a replaced plan, a deleted project ----------
+
+    [Fact]
+    public async Task FR636_FR637_Replacing_the_plan_stops_the_running_steps_and_the_last_to_end_starts_the_new_plan()
+    {
+        using var actors = new StepActors(Edits);
+        var run = await StartAsync(actors, Independent(3), atOnce: 2);
+        using var _ = run.Fixture;
+        await DispatchAsync(run);
+        var jobs = await QueuedAsync(run);
+        actors.Hold(1);
+        actors.Hold(2);
+        var running = new[] { Deliver(run, 1), Deliver(run, 2) };
+        await actors.HeldAsync(1);
+        await actors.HeldAsync(2);
+
+        var replaced = await ReplacePlanAsync(run, 3, () =>
+        {
+            actors.Release(1);
+            actors.Release(2);
+        });
+        await Task.WhenAll(running);
+
+        Assert.Empty(await CommittedAsync(run));
+        Assert.Equal((0, string.Empty), (await WorktreesAsync(run), await CheckpointsAsync(run)));
+        Assert.Equal(JobStatus.Failed, await JobStatusAsync(run, jobs[0].Id));
+
+        // While one of them hasn't ended yet, the new plan waits for it.
+        await SetJobAsync(run, jobs[1].Id, JobStatus.Running);
+        await EndAsync(replaced, jobs[0]);
+        Assert.Empty(await QueuedAsync(replaced));
+        await SetJobAsync(run, jobs[1].Id, JobStatus.Failed);
+        await EndAsync(replaced, jobs[1]);
+        Assert.Equal([1, 2], await QueuedStepsAsync(replaced));
+    }
+
+    [Fact]
+    public async Task FR636_FR632_Replacing_the_plan_removes_the_edits_of_a_step_that_waits_for_its_retry()
+    {
+        using var actors = new StepActors(Edits) { Crash = (1, 1) };
+        var run = await StartAsync(actors, Independent(2), atOnce: 2);
+        using var _ = run.Fixture;
+        await DispatchAsync(run);
+        var waiting = (await QueuedAsync(run)).Single(j => run.Number(j) == 1);
+        await Deliver(run, 1);
+        await RequeueAsync(run, waiting, DateTimeOffset.UtcNow.AddHours(1));
+        Assert.Equal(1, await WorktreesAsync(run));
+        Assert.NotEqual(string.Empty, await CheckpointsAsync(run));
+
+        await ReplacePlanAsync(run, 1, () => { });
+
+        Assert.Equal((0, string.Empty), (await WorktreesAsync(run), await CheckpointsAsync(run)));
+        Assert.Equal(JobStatus.Cancelled, await JobStatusAsync(run, waiting.Id));
+    }
+
+    [Fact]
+    public async Task FR637_Deleting_a_project_stops_its_running_steps_and_removes_their_worktrees()
+    {
+        using var actors = new StepActors(Edits);
+        var run = await StartAsync(actors, Independent(2), atOnce: 2);
+        using var _ = run.Fixture;
+        await DispatchAsync(run);
+        actors.Hold(1);
+        actors.Hold(2);
+        var running = new[] { Deliver(run, 1), Deliver(run, 2) };
+        await actors.HeldAsync(1);
+        await actors.HeldAsync(2);
+        var root = run.App.Services.GetRequiredService<IWorkingCopies>().PathFor(run.Id);
+        Assert.True(Directory.Exists(root));
+
+        var deletion = run.Fixture.Owner.Client.DeleteAsync(new Uri(run.Fixture.Path, UriKind.Relative), Ct);
+        while (!deletion.IsCompleted && await ProjectApi.WithDbAsync(run.App, db => db.Projects.AnyAsync(p => p.Id == run.Id, Ct)))
+        {
+            await Task.Yield();
+        }
+
+        actors.Release(1);
+        actors.Release(2);
+        Assert.Equal(HttpStatusCode.NoContent, (await deletion).StatusCode);
+        await Task.WhenAll(running);
+
+        Assert.False(Directory.Exists(root));
+        Assert.Equal(0, await run.App.Services.GetRequiredService<IStepCheckouts>().RemoveLeftoversAsync(Ct));
+        Assert.Equal(2, actors.Starts.Count);
+    }
+
+    // ---------- starting ----------
+
+    [Fact]
+    public async Task FR636_FR638_After_a_step_failed_for_good_start_goes_on_while_another_step_still_runs()
+    {
+        using var actors = new StepActors(Edits) { Crash = (1, 1) };
+        var run = await StartAsync(actors, Independent(3), atOnce: 2);
+        using var _ = run.Fixture;
+        await DispatchAsync(run);
+        actors.Hold(2);
+        var two = Deliver(run, 2);
+        await actors.HeldAsync(2);
+        var dead = (await QueuedAsync(run)).Single(j => run.Number(j) == 1);
+        await Deliver(run, 1);
+        await EndAsync(run, dead);
+
+        Assert.Empty(await QueuedAsync(run));
+        var waits = (await StepsDtoAsync(run)).Steps.Single(s => s.Number == 3).Waits!;
+        Assert.Equal((StepWaitKind.OnHold, "execution stopped because step 1 failed; start it again to go on"), (waits.Kind, waits.Reason));
+        Assert.Equal([1], waits.Steps);
+
+        await PostAsync(run, "start");
+        await PostAsync(run, "start"); // the first start cleared it, so this one adds nothing
+        Assert.Equal([1], await DispatchAsync(run));
+        Assert.Equal(StepWaitKind.Limit, (await StepsDtoAsync(run)).Steps.Single(s => s.Number == 3).Waits!.Kind);
+        actors.Release(2);
+        await two;
+        Assert.Equal([1, 3], await QueuedStepsAsync(run));
+    }
+
+    [Fact]
+    public async Task FR636_FR638_Below_1_GB_free_steps_run_one_at_a_time_and_say_why()
+    {
+        var disk = new FixedDisk(ParallelSteps.MinFreeDiskBytes - 1);
+        using var actors = new StepActors(Edits);
+        var run = await ParallelRuns.StartAsync(factory, actors, Independent(3), atOnce: 3, services: s => s.AddSingleton<IWorkspaceDisk>(disk));
+        using var _ = run.Fixture;
+
+        Assert.Equal([1], await DispatchAsync(run));
+        var waits = (await StepsDtoAsync(run)).Steps.Single(s => s.Number == 2).Waits!;
+        Assert.Equal((StepWaitKind.DiskSpace, "less than 1 GB of disk space is free, so steps run one at a time"), (waits.Kind, waits.Reason));
+        await RunAllAsync(run);
+        Assert.Equal([2], await QueuedStepsAsync(run));
+
+        disk.Free = ParallelSteps.MinFreeDiskBytes;
+        await RunAllAsync(run);
+        Assert.Equal([3], await QueuedStepsAsync(run));
+        Assert.Equal([1, 2], await CommittedAsync(run));
+    }
+
+    [Fact]
+    public async Task FR636_A_retried_dead_letter_does_not_work_on_a_step_beside_the_job_that_already_does()
+    {
+        using var actors = new StepActors(Edits);
+        var run = await StartAsync(actors, Independent(2), atOnce: 1);
+        using var _ = run.Fixture;
+        actors.Hold(1);
+        var one = RunAllAsync(run);
+        await actors.HeldAsync(1);
+        var dead = await AddDeadStepJobAsync(run, 1);
+        await RetryAsync(run, dead);
+
+        // The same process: it waits for the step to be left, and finds it done.
+        var retried = Deliver(run, 1);
+        actors.Release(1);
+        await Task.WhenAll(one, retried);
+
+        Assert.Equal([1], actors.Starts.Select(s => s.Step));
+        Assert.Equal([1], await CommittedAsync(run));
+        Assert.Equal((StepStatus.Completed, 1), ((await StepAsync(run, 1)).Status, (await StepAsync(run, 1)).Attempt));
+        Assert.Null(Assert.Single(await QueuedAsync(run)).StepId);
+    }
+
+    [Fact]
+    public async Task FR636_A_step_job_does_not_go_on_with_a_step_while_another_host_runs_one_step_at_a_time()
+    {
+        using var actors = new StepActors(Edits);
+        var run = await StartAsync(actors, Independent(2), atOnce: 1);
+        using var _ = run.Fixture;
+        var elsewhere = Assert.Single(await QueuedAsync(run));
+        await SetJobAsync(run, elsewhere.Id, JobStatus.Running);
+        await ProjectApi.WithDbAsync(run.App, db => db.ExecutionSteps.Where(s => s.ProjectId == run.Id && s.StepNumber == 1)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, StepStatus.InProgress).SetProperty(x => x.Attempt, 1), Ct));
+        await RetryAsync(run, await AddDeadStepJobAsync(run, 1));
+
+        await Deliver(run, 1);
+
+        Assert.Empty(actors.Starts);
+        Assert.Equal((StepStatus.InProgress, 1), ((await StepAsync(run, 1)).Status, (await StepAsync(run, 1)).Attempt));
+        Assert.Empty(await QueuedAsync(run));
+    }
+
+    // ---------- joining ----------
+
+    [Fact]
+    public async Task FR637_A_join_that_waits_for_the_working_copy_does_not_hold_the_project()
+    {
+        Started? started = null;
+        (bool Waited, bool ProjectFree)? seen = null;
+        using var actors = new StepActors(Edits);
+        var run = await ParallelRuns.StartAsync(factory, actors, Independent(1), atOnce: 2, services: s => InterceptedCheckouts.Use(s, async (inner, join) =>
+        {
+            // Somebody else has the working copy's lock, as during a push.
+            var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var other = Guid.CreateVersion7();
+            var holder = inner.JoinAsync(
+                started!.Id, await BranchAsync(started), other, new string('a', 40), CodeGeneration.CommitMessage(0, "Elsewhere", ["x"], other), Ct, null, async _ =>
+                {
+                    await done.Task;
+                    return new StepJoinResult(StepJoinStatus.BranchMoved, null, []);
+                });
+            var joining = join();
+            seen = (!joining.IsCompleted, await IsProjectFreeAsync(started));
+            done.SetResult();
+            await holder;
+            return await joining;
+        }));
+        started = run;
+        using var _ = run.Fixture;
+        await DispatchAsync(run);
+
+        await RunAllAsync(run);
+
+        Assert.Equal((true, true), seen);
+        Assert.Equal([1], await CommittedAsync(run));
+        Assert.Equal(StepStatus.Completed, (await StepAsync(run, 1)).Status);
+    }
+
+    [Fact]
+    public async Task FR637_A_crash_between_the_commit_and_the_save_completes_the_step_from_its_commit()
+    {
+        var crashed = false;
+        using var actors = new StepActors(Edits);
+        var run = await ParallelRuns.StartAsync(factory, actors, Independent(2), atOnce: 2, services: s => InterceptedCheckouts.Use(s, async (_, join) =>
+        {
+            var joined = await join();
+            if (!crashed)
+            {
+                crashed = true;
+                throw new HostLostException();
+            }
+
+            return joined;
+        }));
+        using var _ = run.Fixture;
+        await DispatchAsync(run);
+        var job = (await QueuedAsync(run)).Single(j => run.Number(j) == 1);
+
+        await Assert.ThrowsAsync<HostLostException>(() => Deliver(run, 1));
+        Assert.Equal([1], await CommittedAsync(run));
+        Assert.Equal(StepStatus.InProgress, (await StepAsync(run, 1)).Status);
+        await RequeueAsync(run, job, DateTimeOffset.UtcNow);
+        await RunAllAsync(run);
+
+        Assert.All(await StepsAsync(run), s => Assert.Equal((StepStatus.Completed, 1), (s.Status, s.Attempt)));
+        Assert.Equal([1, 2], (await CommittedAsync(run)).Order());
+        Assert.Single(actors.Starts, s => s.Step == 1);
+    }
+
+    [Fact]
+    public async Task FR637_A_change_the_Guardian_refuses_on_the_moved_branch_is_rejected_and_not_committed()
+    {
+        static string Lines(string first, string last) => $"{first}\n// b\n// c\n// d\n// e\n// f\n{last}\n";
+        using var actors = new StepActors((step, _) => [Write("src/part1.js", Lines("// a", step == 1 ? "// g" : "// step 2"))]);
+        var run = await StartAsync(actors, [Step(1, [], "src/part1.js"), Step(2, [1], "src/part1.js", FileAction.Modify)], atOnce: 2);
+        using var _ = run.Fixture;
+        await DispatchAsync(run);
+        await RunAllAsync(run);
+        actors.Hold(2);
+        var two = Deliver(run, 2);
+        await actors.HeldAsync(2);
+
+        // It merges cleanly, but the file it changes now holds a secret.
+        await CommitAsync(run, "src/part1.js", Lines("const key = 'AKIAIOSFODNN7EXAMPLE';", "// g"));
+        actors.Release(2);
+        await two;
+
+        var step = await StepAsync(run, 2);
+        Assert.Equal((StepStatus.Rejected, 1, 0), (step.Status, step.Attempt, step.JoinFailures));
+        Assert.Contains(step.Violations!, v => v.Severity == ViolationSeverity.Error);
+        Assert.Equal([1], await CommittedAsync(run));
+        Assert.Equal([2], await QueuedStepsAsync(run));
+    }
+
+    [Fact]
+    public async Task FR637_A_failed_push_keeps_the_steps_completed_and_the_next_ones_start()
+    {
+        using var actors = new StepActors(Edits);
+        var run = await ParallelRuns.StartAsync(factory, actors, [.. Independent(2), Step(3, [1, 2], "src/part3.js")], atOnce: 2, services: UnpublishedBranches.Use);
+        using var _ = run.Fixture;
+        await DispatchAsync(run);
+
+        await RunAllAsync(run);
+
+        Assert.Equal([StepStatus.Completed, StepStatus.Completed, StepStatus.Pending], (await StepsAsync(run)).Select(s => s.Status));
+        Assert.Equal(2, (await LifecycleSeed.EventsAsync(run.App, run.Id, EventTypes.GitPushFailed)).Count);
+        Assert.Equal([1, 2], (await CommittedAsync(run)).Order());
+        Assert.Equal([3], await QueuedStepsAsync(run));
+    }
+
+    // ---------- the worker ----------
+
+    [Fact]
+    public async Task FR636_FR637_The_worker_runs_the_specs_example_to_the_end()
+    {
+        using var actors = new StepActors(ExampleEdits);
+        var run = await StartAsync(actors, Example(), atOnce: 3);
+        using var _ = run.Fixture;
+
+        // The database is shared: jobs other tests left queued mustn't be claimed here.
+        await ProjectApi.WithDbAsync(run.App, db => db.Jobs
+            .Where(j => j.ProjectId != run.Id && j.Type == SdlcJobTypes.Execution && j.Status == JobStatus.Queued)
+            .ExecuteUpdateAsync(s => s.SetProperty(j => j.RunAfter, DateTimeOffset.UtcNow.AddDays(1)), Ct));
+        var worker = new JobWorker(
+            run.App.Services.GetRequiredService<IServiceScopeFactory>(),
+            [.. run.App.Services.GetServices<JobHandlerRegistration>().Where(r => r.JobType == SdlcJobTypes.Execution)],
+            Options.Create(new JobOptions { Enabled = true, Concurrency = 3 }),
+            TimeProvider.System,
+            run.App.Services.GetRequiredService<ILogger<JobWorker>>());
+
+        var claimed = new List<int>();
+        while (claimed.Count < 10 && (claimed.Count == 0 || claimed[^1] > 0))
+        {
+            claimed.Add(await worker.RunOnceAsync(Ct));
+        }
+
+        Assert.Equal([1, 1, 2, 1, 1, 0], claimed); // the job that names no step, 1, 2 with 3, 4, 5
+        Assert.All(await StepsAsync(run), s => Assert.Equal((StepStatus.Completed, 1), (s.Status, s.Attempt)));
+        Assert.Single(await LifecycleSeed.EventsAsync(run.App, run.Id, EventTypes.ExecutionCompleted));
+        Assert.Equal((0, string.Empty), (await WorktreesAsync(run), await CheckpointsAsync(run)));
+    }
+
+    // ---------- helpers ----------
+
+    private sealed class HostLostException : Exception;
+
+    private Task<Started> StartAsync(StepActors actors, PlanStep[] plan, int atOnce) => ParallelRuns.StartAsync(factory, actors, plan, atOnce);
+
+    private static Task<JobStatus> JobStatusAsync(Started run, Guid jobId) =>
+        ProjectApi.WithDbAsync(run.App, db => db.Jobs.Where(j => j.Id == jobId).Select(j => j.Status).SingleAsync(Ct));
+
+    private static Task<int> SetJobAsync(Started run, Guid jobId, JobStatus status) =>
+        ProjectApi.WithDbAsync(run.App, db => db.Jobs.Where(j => j.Id == jobId).ExecuteUpdateAsync(s => s.SetProperty(j => j.Status, status), Ct));
+
+    /// <summary>A dead letter of a step's own job, from when steps ran at once.</summary>
+    private static Task<Job> AddDeadStepJobAsync(Started run, int number) =>
+        ProjectApi.WithDbAsync(run.App, async db =>
+        {
+            var like = await db.Jobs.AsNoTracking().FirstAsync(j => j.ProjectId == run.Id && j.Type == SdlcJobTypes.Execution, Ct);
+            var at = DateTimeOffset.UtcNow.AddMinutes(-5);
+            var job = new Job
+            {
+                Type = like.Type,
+                Payload = like.Payload,
+                ProjectId = run.Id,
+                StepId = run.Numbers.Single(n => n.Value == number).Key,
+                Status = JobStatus.Dead,
+                Attempts = 4,
+                RunAfter = at,
+                CreatedAt = at,
+                CompletedAt = at,
+            };
+            db.Jobs.Add(job);
+            await db.SaveChangesAsync(Ct);
+            return job;
+        });
+
+    private static async Task RetryAsync(Started run, Job dead)
+    {
+        await using var scope = run.App.Services.CreateAsyncScope();
+        Assert.True((await scope.ServiceProvider.GetRequiredService<DeadLetterService>().RetryAsync(dead.Id, Ct)).IsSuccess);
+    }
+
+    /// <summary>Whether nobody holds the project's row, asked without waiting.</summary>
+    private static Task<bool> IsProjectFreeAsync(Started run) =>
+        ProjectApi.WithDbAsync(run.App, async db =>
+        {
+            try
+            {
+                await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {run.Id} FOR NO KEY UPDATE NOWAIT", Ct);
+                return true;
+            }
+            catch (Npgsql.PostgresException ex) when (ex.SqlState == Npgsql.PostgresErrorCodes.LockNotAvailable)
+            {
+                return false;
+            }
+        });
+}
