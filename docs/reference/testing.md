@@ -17,6 +17,7 @@ nav_order: 4
 | Accessibility | `npx playwright test --project=a11y` | axe, both themes. Admin pages need `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD`, otherwise that scan is skipped |
 | Performance (0.1.0) | `node scripts/perf/nfr-perf.mjs` | Targets `http://localhost:8080`; set `BASE_URL` to change. Creates a perf user and 50 projects in that database |
 | Performance (0.2.0) | `node scripts/perf/nfr-perf2.mjs` | Project list, execution runs and review cycles p95. Same target and the same side effect: it writes a perf user and projects |
+| Build benchmark (1.1.0) | `node scripts/perf/build-benchmark/run.mjs` | **Costs money** on the provider you name. Measures a fixed 12-step plan on 1.0.0 and 1.1.0; read `scripts/perf/build-benchmark/README.md` first. Leaves one project per run |
 
 First time: `cd frontend && npx playwright install`. For the dev loop, the API and database must already run. E2E uses the Fake provider and Local Git, so it needs no keys.
 

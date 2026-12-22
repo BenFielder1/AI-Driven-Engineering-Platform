@@ -285,6 +285,8 @@ jobs:
           node-version-file: frontend/.nvmrc
       - name: Model catalog drift comparison works (FR-603)
         run: node --test scripts/ci/check-model-catalog.test.mjs
+      - name: Build benchmark's own tests (FR-639)
+        run: node --test scripts/perf/build-benchmark/build-benchmark.test.mjs
       - name: No leftover aide names (FR-329)
         run: |
           python3 scripts/ci/check-aide-names.py --self-test
