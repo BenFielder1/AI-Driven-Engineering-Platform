@@ -116,7 +116,7 @@ public static partial class ProjectEndpoints
         CancellationToken cancellationToken)
     {
         // FR-178: checked before the deployment step below calls a platform.
-        var stackSource = ProjectRules.ValidateStackSource(request.StackSource == StackSource.Infer, request.Stack is not null, request.Deployment is not null);
+        var stackSource = ProjectRules.ValidateStackSource(request.StackSource, request.Stack is not null, request.Deployment is not null);
         if (stackSource.IsFailure)
         {
             return ApiProblems.Validation(stackSource.Error!);

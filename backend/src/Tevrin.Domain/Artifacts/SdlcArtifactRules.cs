@@ -1,4 +1,5 @@
 using Tevrin.Domain.Common;
+using Tevrin.Domain.Entities;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Artifacts;
@@ -30,6 +31,19 @@ public static class SdlcArtifactRules
         SdlcArtifacts.StackProfile => SdlcAgents.StackAnalyst,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, null),
     };
+
+    /// <summary>FR-642, FR-645: the agent that writes a version's <c>stack_profile</c>: the Stack Advisor for a version that
+    /// asked for a recommendation, else the Stack Analyst.</summary>
+    public static string StackProfileAgent(StackSource? source) =>
+        source == StackSource.Recommend ? SdlcAgents.StackAdvisor : SdlcAgents.StackAnalyst;
+
+    /// <summary>FR-642: a re-run agent for a version whose stack comes from <paramref name="source"/>: the profile's writer is
+    /// <see cref="StackProfileAgent"/>; every other agent stays.</summary>
+    public static ArtifactStatusChange For(this ArtifactStatusChange change, StackSource? source)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        return change.RerunAgent == SdlcAgents.StackAnalyst ? change with { RerunAgent = StackProfileAgent(source) } : change;
+    }
 
     /// <summary>The phase in which a type is produced.</summary>
     public static Phase ProducingPhase(string type) => type switch

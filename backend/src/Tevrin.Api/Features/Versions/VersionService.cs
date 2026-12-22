@@ -61,7 +61,7 @@ public sealed partial class VersionService(
 
         // FR-186: inference chooses the stack on the Analysis page, so no stack is sent with it.
         var infer = request.StackSource == StackSource.Infer;
-        var stackSource = Domain.Projects.ProjectRules.ValidateStackSource(infer, request.Stack is not null, deploymentSent: false);
+        var stackSource = Domain.Projects.ProjectRules.ValidateNewVersionStackSource(request.StackSource, request.Stack is not null);
         if (stackSource.IsFailure)
         {
             return Result.Failure<ReleaseVersion>(stackSource.Error!);

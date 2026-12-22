@@ -76,12 +76,12 @@ public class SdlcReplyCheckGuardTests
         }
 
         Assert.Equal(
-            [SdlcAgents.IdeaRefinement, SdlcAgents.SpecGenerator, SdlcAgents.PlanGenerator, SdlcAgents.CodeReview, SdlcAgents.RepositoryAnalyst, SdlcAgents.StackAnalyst, SdlcAgents.BuildFix],
+            [SdlcAgents.IdeaRefinement, SdlcAgents.SpecGenerator, SdlcAgents.PlanGenerator, SdlcAgents.CodeReview, SdlcAgents.RepositoryAnalyst, SdlcAgents.StackAnalyst, SdlcAgents.BuildFix, SdlcAgents.StackAdvisor],
             SdlcAgents.All.Where(SdlcGuardNames.OutputCheckOf.ContainsKey));
-        Assert.Equal(SdlcGuardNames.OutputCheckOf.Values.Order(StringComparer.Ordinal), SdlcGuardNames.ReplyChecks.Append(SdlcGuardNames.PlanValid).Order(StringComparer.Ordinal));
+        Assert.Equal(SdlcGuardNames.OutputCheckOf.Values.Distinct().Order(StringComparer.Ordinal), SdlcGuardNames.ReplyChecks.Append(SdlcGuardNames.PlanValid).Order(StringComparer.Ordinal));
         Assert.Equal(
             SdlcOutputGuardFixture.Checks.Select(c => c.Guard).Order(StringComparer.Ordinal),
-            SdlcGuardNames.OutputCheckOf.Values.Order(StringComparer.Ordinal));
+            SdlcGuardNames.OutputCheckOf.Values.Distinct().Order(StringComparer.Ordinal));
     }
 
     [Fact]

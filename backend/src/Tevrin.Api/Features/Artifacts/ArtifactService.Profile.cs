@@ -45,8 +45,29 @@ public sealed partial class ArtifactService
             return Result.Failure<string>(checkedProfile.Error!);
         }
 
-        var document = StackProfile.Reconcile(parsed.Value.Document, null, repoBase.RepoVcs, version.BaseCommitSha);
+        // FR-645: the recommendation is the server's record beside the layers; an edit keeps it, whatever the client sent.
+        var document = StackProfile.Reconcile(parsed.Value.Document, null, repoBase.RepoVcs, version.BaseCommitSha) with
+        {
+            Recommendation = await RecommendationAsync(version, cancellationToken),
+        };
         return Result.Success(StackProfile.Render(parsed.Value.Narrative, document));
+    }
+
+    /// <summary>The recommendation in the newest readable profile of <paramref name="version"/>, or <c>null</c> for one that didn't ask for it.</summary>
+    private async Task<StackProfileRecommendation?> RecommendationAsync(ReleaseVersion version, CancellationToken cancellationToken)
+    {
+        if (version.StackSource != StackSource.Recommend)
+        {
+            return null;
+        }
+
+        var contents = await db.Artifacts.Sdlc().AsNoTracking()
+            .Where(a => a.ProjectId == version.ProjectId && a.ReleaseVersionId == version.Id && a.Type == SdlcArtifacts.StackProfile && a.Status != ArtifactStatus.Corrupted)
+            .OrderByDescending(a => a.Version)
+            .Select(a => a.Content)
+            .Take(5)
+            .ToListAsync(cancellationToken);
+        return contents.Select(StackProfile.Parse).Where(p => p.IsSuccess).Select(p => p.Value.Document.Recommendation).FirstOrDefault(r => r is not null);
     }
 
     /// <summary>

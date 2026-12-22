@@ -46,7 +46,7 @@ public static class NotificationRules
     /// <summary>FR-165: the <see cref="NotificationFacts.Reason"/> of a <c>connection_invalid</c> that warns of an expiry (<c>CONNECTION_EXPIRING</c>).</summary>
     public const string ConnectionExpiringReason = "expiring";
 
-    /// <summary>FR-193: the <see cref="NotificationFacts.Reason"/> of a <c>stack_profile_ready</c> raised by a failed Stack Analyst run.</summary>
+    /// <summary>FR-193: the <see cref="NotificationFacts.Reason"/> of a <c>stack_profile_ready</c> raised by a failed Stack Analyst (or, FR-645, Stack Advisor) run.</summary>
     public const string StackProfileRunFailedReason = "run_failed";
 
     private static readonly string StackProfileArtifact = SdlcArtifacts.StackProfile;
@@ -64,7 +64,7 @@ public static class NotificationRules
     public static NotificationType? ForEvent(string eventType, string? agent, string? artifactType) => eventType switch
     {
         EventTypes.ArtifactCreated or EventTypes.ArtifactRestored when artifactType == StackProfileArtifact => NotificationType.StackProfileReady,
-        EventTypes.RunFailed when agent == StackAnalystAgent => NotificationType.StackProfileReady,
+        EventTypes.RunFailed when agent == StackAnalystAgent || agent == SdlcAgents.StackAdvisor => NotificationType.StackProfileReady,
         EventTypes.TrackerImportFailed => NotificationType.TrackerImportFailed,
         EventTypes.ConnectionExpiring => NotificationType.ConnectionInvalid,
         EventTypes.GateCreated => NotificationType.GateRequired,

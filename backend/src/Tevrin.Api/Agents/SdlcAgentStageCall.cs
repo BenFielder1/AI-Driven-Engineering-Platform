@@ -33,7 +33,8 @@ public sealed record SdlcAgentStageCall(AgentRunRequest Request, ArtifactAgentSp
         new(runId, stageId, trigger)
         {
             AgentRunId = AgentRunRules.RunId(Request.Job.Id, Request.RunKey),
-            AgentKey = Request.Agent, // D-0.7.0-42: a bound agent (and its corrective attempt) runs, never the primary
+            AgentKey = SdlcAgents.StageAgentOf(Request.Agent), // D-0.7.0-42: a bound agent (and its corrective attempt) runs, never the primary
+            StandInAgent = SdlcAgents.StageAgentOf(Request.Agent) == Request.Agent ? null : Request.Agent, // FR-642: the Stack Advisor
             JobAttempt = Request.Job.Attempt,
             PromptValues = PromptValues(),
             AppendFeedback = false,

@@ -44,7 +44,7 @@ public sealed record ReleaseVersionDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset? ReleasedAt)
 {
-    /// <summary>FR-178, FR-186: <c>infer</c> when the version's stack comes from a stack_profile approved in <c>analysis</c> (the lifecycle tracker then shows Analysis), else <c>manual</c>.</summary>
+    /// <summary>FR-178, FR-186: <c>infer</c> when the version's stack comes from a stack_profile approved in <c>analysis</c> (the lifecycle tracker then shows Analysis); FR-641: <c>recommend</c> when it comes from the Stack Advisor's recommendation, also in <c>analysis</c>; else <c>manual</c>.</summary>
     public StackSource StackSource { get; init; } = StackSource.Manual;
 }
 
@@ -77,6 +77,7 @@ public sealed record StartReleaseVersionRequest
     /// FR-186: <c>infer</c> starts the version in <c>analysis</c> at the new base commit, with no composition until its
     /// stack_profile is approved (the previous composition is shown as the comparison). <c>stack</c> alongside it is 400
     /// <c>VALIDATION</c>; a base with no code (a first version never released) is 400 <c>STACK_INFER_NO_CODE</c>.
+    /// FR-641: <c>recommend</c> is for new projects only: 400 <c>VALIDATION</c>.
     /// </summary>
     public StackSource? StackSource { get; init; }
 }

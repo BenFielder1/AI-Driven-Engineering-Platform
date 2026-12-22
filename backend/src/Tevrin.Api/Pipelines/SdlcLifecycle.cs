@@ -138,8 +138,8 @@ public sealed partial class SdlcLifecycle(PipelineRegistryHost registries, Pipel
         return SdlcMachine.RequestAdvance(run.State, snapshot, LoopOf(project, run.Build), run.Definition, reason);
     }
 
-    /// <summary>A new project's first run (FR-178), on the current definition.</summary>
-    public Result<LifecycleState> Start(bool infersStack, bool baseHasCode) => SdlcMachine.Start(infersStack, baseHasCode, Definition);
+    /// <summary>A new project's first run (FR-178, FR-641), on the current definition.</summary>
+    public Result<LifecycleState> Start(StackSource source, bool baseHasCode) => SdlcMachine.Start(source, baseHasCode, Definition);
 
     /// <summary>§4.10, FR-60, FR-186: start a new release version of <paramref name="project"/> entering
     /// <paramref name="entering"/>; the new version's run starts on the current definition.</summary>

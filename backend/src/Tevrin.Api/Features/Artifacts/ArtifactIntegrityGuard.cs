@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Tevrin.Api.Features.Stack;
 using Tevrin.Api.Jobs;
 using Tevrin.Api.Logging;
 using Tevrin.Api.Pipelines;
@@ -77,7 +78,8 @@ public sealed partial class ArtifactIntegrityGuard(IServiceScopeFactory scopes, 
             .Select(a => new ArtifactVersion(a.Version, a.Status))
             .ToListAsync(token);
         var isCurrent = ArtifactRules.IsCurrentVersion(new ArtifactVersion(artifact.Version, artifact.Status), others);
-        var change = SdlcArtifactRules.OnIntegrityCheck(artifact.Type, artifact.Status, artifact.Content, artifact.ContentHash, authoredByAgent, isCurrent);
+        var change = SdlcArtifactRules.OnIntegrityCheck(artifact.Type, artifact.Status, artifact.Content, artifact.ContentHash, authoredByAgent, isCurrent)
+            .For(await db.StackSourceAsync(artifact.ReleaseVersionId, token));
         var projectVersion = (await db.ReadStateAsync(artifact.ProjectId, token))?.Checkpoint ?? LifecycleState.Initial.Version;
 
         Guid? jobId = null;

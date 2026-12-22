@@ -538,7 +538,7 @@ public sealed partial class ArtifactService(
         db.AddEvent(
             EventTypes.ArtifactRejected,
             projectId,
-            new { artifactId = artifact.Id, type = artifact.Type, version = artifact.Version, comment = cleanComment, rerunAgent = decided.Value.RerunAgent, jobId },
+            new { artifactId = artifact.Id, type = artifact.Type, version = artifact.Version, comment = cleanComment, rerunAgent = decided.Value.For(await db.StackSourceAsync(artifact.ReleaseVersionId, cancellationToken)).RerunAgent, jobId },
             actor,
             now);
         if (artifact.Type == SdlcArtifacts.StackProfile)

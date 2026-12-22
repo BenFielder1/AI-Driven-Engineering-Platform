@@ -93,7 +93,7 @@ public class SdlcLifecycleTests
             new PipelineDefinitionCache(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<SdlcLifecycle>.Instance);
 
-        Assert.Throws<InvalidOperationException>(() => lifecycle.Start(infersStack: false, baseHasCode: true));
+        Assert.Throws<InvalidOperationException>(() => lifecycle.Start(Tevrin.Domain.Entities.StackSource.Manual, baseHasCode: true));
     }
 
     [Fact]
@@ -101,8 +101,8 @@ public class SdlcLifecycleTests
     {
         var lifecycle = Lifecycle();
 
-        Assert.Equal(new LifecycleState(Phase.Refinement, ProjectStatus.Active, 1), lifecycle.Start(infersStack: false, baseHasCode: false).Value);
-        Assert.Equal(new LifecycleState(Phase.Analysis, ProjectStatus.Active, 1), lifecycle.Start(infersStack: true, baseHasCode: true).Value);
+        Assert.Equal(new LifecycleState(Phase.Refinement, ProjectStatus.Active, 1), lifecycle.Start(Tevrin.Domain.Entities.StackSource.Manual, baseHasCode: false).Value);
+        Assert.Equal(new LifecycleState(Phase.Analysis, ProjectStatus.Active, 1), lifecycle.Start(Tevrin.Domain.Entities.StackSource.Infer, baseHasCode: true).Value);
     }
 
     private static SdlcLifecycle Lifecycle() => Services.GetRequiredService<SdlcLifecycle>();

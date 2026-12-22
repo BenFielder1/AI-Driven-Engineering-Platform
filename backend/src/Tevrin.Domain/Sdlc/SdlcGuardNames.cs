@@ -66,12 +66,13 @@ public static class SdlcGuardNames
         SpecSections, StackProfileValid, RefinementValid, SummarySections, ReviewValid, FixPlanValid,
     ];
 
-    /// <summary>The output guards, one per checked agent (D-0.7.0-44): the guard that runs the agent's reply check.</summary>
+    /// <summary>The output guards, one per checked agent and output (D-0.7.0-44): the guard that runs the agent's reply check.</summary>
     public static IReadOnlyDictionary<string, string> OutputCheckOf { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         [SdlcAgents.PlanGenerator] = PlanValid,
         [SdlcAgents.SpecGenerator] = SpecSections,
         [SdlcAgents.StackAnalyst] = StackProfileValid,
+        [SdlcAgents.StackAdvisor] = StackProfileValid, // FR-642: the same stage and output
         [SdlcAgents.IdeaRefinement] = RefinementValid,
         [SdlcAgents.RepositoryAnalyst] = SummarySections,
         [SdlcAgents.CodeReview] = ReviewValid,

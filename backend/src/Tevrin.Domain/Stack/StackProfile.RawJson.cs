@@ -107,6 +107,7 @@ public static partial class StackProfile
             Questions = [.. (raw.Questions ?? []).Select((q, i) => q is null
                 ? Missing<StackProfileQuestion>($"questions[{i}]")
                 : new StackProfileQuestion(q.Layer?.Trim() ?? string.Empty, q.Text?.Trim() ?? string.Empty)).OfType<StackProfileQuestion>()],
+            Recommendation = ToRecommendation(raw.Recommendation),
         };
     }
 
@@ -154,6 +155,7 @@ public static partial class StackProfile
             },
             Structure = [.. d.Structure.Select(s => new RawStructure { Path = s.Path, Role = s.Role, Note = s.Note })],
             Questions = [.. d.Questions.Select(q => new RawQuestion { Layer = q.Layer, Text = q.Text })],
+            Recommendation = ToRaw(d.Recommendation),
         };
     }
 
@@ -173,6 +175,9 @@ public static partial class StackProfile
         public List<RawStructure?>? Structure { get; set; }
 
         public List<RawQuestion?>? Questions { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public RawRecommendation? Recommendation { get; set; }
     }
 
     private sealed class RawLayers

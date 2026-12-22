@@ -32,7 +32,7 @@ public sealed record CreateProjectLlmRequest
     public AgentModelsDto? ModelsByAgent { get; init; }
 
     /// <summary>FR-607: an agent's own provider and model, by agent key (<c>idea_refinement</c>, <c>spec_generator</c>,
-    /// <c>plan_generator</c>, <c>code_generator</c>, <c>code_review</c>, <c>stack_analyst</c>); <c>null</c> or omitted uses the
+    /// <c>plan_generator</c>, <c>code_generator</c>, <c>code_review</c>, <c>stack_analyst</c>, <c>stack_advisor</c>); <c>null</c> or omitted uses the
     /// project default. <c>build_fix</c> follows <c>code_review</c>.</summary>
     public Dictionary<string, AgentLlmChoiceDto?>? Agents { get; init; }
 }

@@ -100,6 +100,7 @@ public class PromptTemplateTests
     [InlineData(SdlcAgents.CodeReview, "10", new[] { "REVIEW_CYCLE", "TECHNICAL_SPECIFICATION", "IMPLEMENTATION_PLAN", "CODE", "MAX_FILES_PER_STEP" })] // FR-247: v10 (finding ids, waivers)
     [InlineData(SdlcAgents.RepositoryAnalyst, "3", new[] { "PROJECT_NAME" })]
     [InlineData(SdlcAgents.StackAnalyst, "3", new[] { "PROJECT_NAME", "CATALOG_OPTIONS" })]
+    [InlineData(SdlcAgents.StackAdvisor, "1", new[] { "PROJECT_NAME", "IDEA", "CATALOG_OPTIONS" })] // FR-642: v1
     [InlineData(SdlcAgents.BuildFix, "1", new[] { "FAILURES", "ERROR_SUMMARY", "PLAN_STEPS", "MAX_FILES_PER_STEP" })] // FR-256: build_fix v1
     public void FR24_Every_agent_has_a_versioned_embedded_template_with_its_required_inputs(string agent, string version, string[] required)
     {

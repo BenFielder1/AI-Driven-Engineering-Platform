@@ -189,6 +189,7 @@ internal sealed class AgentReplies(string agent, params string?[] replies) : IFa
     {
         Tevrin.Domain.Sdlc.SdlcAgents.IdeaRefinement => new Tevrin.Infrastructure.Agents.FakeIdeaRefinementResponder(),
         Tevrin.Domain.Sdlc.SdlcAgents.StackAnalyst => new Tevrin.Infrastructure.Agents.FakeStackAnalystResponder(),
+        Tevrin.Domain.Sdlc.SdlcAgents.StackAdvisor => new Tevrin.Infrastructure.Agents.FakeStackAdvisorResponder(),
         Tevrin.Domain.Sdlc.SdlcAgents.CodeReview => new Tevrin.Infrastructure.Agents.FakeCodeReviewResponder(),
         Tevrin.Domain.Sdlc.SdlcAgents.PlanGenerator => new Tevrin.Infrastructure.Agents.FakePlanGeneratorResponder(),
         Tevrin.Domain.Sdlc.SdlcAgents.RepositoryAnalyst => new Tevrin.Infrastructure.Agents.FakeRepositoryAnalystResponder(),

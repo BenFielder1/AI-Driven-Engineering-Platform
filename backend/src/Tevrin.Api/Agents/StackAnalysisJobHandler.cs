@@ -39,12 +39,17 @@ namespace Tevrin.Api.Agents;
 /// (<see cref="StackProfile.Reconcile"/>: a disagreement with the detector is a <c>conflict</c>, the VCS is fixed) and is
 /// stored as a <c>stack_profile</c> draft with <c>STACK_PROFILE_CREATED</c>. Redelivery is idempotent (FR-310).
 /// </para>
+/// <para>
+/// FR-642, FR-645: for a version that asked for a recommendation (<c>stack_source = recommend</c>) the same job, stage and
+/// artifact run the Stack Advisor instead (<see cref="StackAdvisorStage"/>): there is no code, so no base commit and no detector.
+/// </para>
 /// </summary>
 public sealed partial class StackAnalysisJobHandler(
     SdlcAgentStageJob agentJob,
     AgentJobInputs inputs,
     TevrinDbContext db,
     StackProfileBaseReader bases,
+    StackAdvisorStage advisor,
     IStackCatalog catalogs,
     TimeProvider time,
     ILogger<StackAnalysisJobHandler> logger) : IJobHandler
@@ -64,13 +69,13 @@ public sealed partial class StackAnalysisJobHandler(
         var version = project.CurrentReleaseVersionId is { } versionId
             ? await db.ReleaseVersions.AsNoTracking().FirstOrDefaultAsync(v => v.Id == versionId, cancellationToken)
             : null;
-        if (version is null || version.StackSource != StackSource.Infer || !ReleaseVersionRules.IsDevelopment(version.Status))
+        if (version is not { StackSource: StackSource.Infer or StackSource.Recommend } || !ReleaseVersionRules.IsDevelopment(version.Status))
         {
-            LogSkipped(logger, "the version in development doesn't infer its stack");
+            LogSkipped(logger, "the version in development has a chosen stack");
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(version.BaseCommitSha))
+        if (version.StackSource == StackSource.Infer && string.IsNullOrWhiteSpace(version.BaseCommitSha))
         {
             throw new JobFailedException("This repository has no code to analyse. Choose a stack instead.", transient: false, ErrorCodes.StackInferNoCode);
         }
@@ -88,6 +93,13 @@ public sealed partial class StackAnalysisJobHandler(
                 cancellationToken))
         {
             LogSkipped(logger, "the version already has a stack profile");
+            return;
+        }
+
+        if (version.StackSource == StackSource.Recommend)
+        {
+            var (request, advice) = await advisor.PrepareAsync(project, job, payload, catalog, cancellationToken);
+            await agentJob.RunAsync(request, advice with { OnAdded = ProfileCreated(project.Id, version.Id) }, payload.Trigger, cancellationToken);
             return;
         }
 
@@ -142,20 +154,23 @@ public sealed partial class StackAnalysisJobHandler(
             },
             (_, error) => Request(ArtifactAgentSpec.JoinFeedback(payload.Feedback, StackProfile.CorrectiveFeedback(error, catalog))))
         {
-            OnAdded = (draft, run) =>
-            {
-                var unresolved = StackProfile.Parse(draft.Content) is { IsSuccess: true } parsed ? StackProfile.Unresolved(parsed.Value.Document) : [];
-                db.AddEvent(
-                    EventTypes.StackProfileCreated,
-                    project.Id,
-                    new { artifactId = draft.Id, version = draft.Version, releaseVersionId = version.Id, agentRunId = run.RunId, unresolvedLayers = unresolved },
-                    SystemActor.Name,
-                    run.CompletedAt);
-            },
+            OnAdded = ProfileCreated(project.Id, version.Id),
         };
 
         await agentJob.RunAsync(Request(payload.Feedback), spec, payload.Trigger, cancellationToken);
     }
+
+    /// <summary>FR-193: the draft's <c>STACK_PROFILE_CREATED</c> event, the same for both agents.</summary>
+    private Action<Artifact, AgentRunOutcome> ProfileCreated(Guid projectId, Guid releaseVersionId) => (draft, run) =>
+    {
+        var unresolved = StackProfile.Parse(draft.Content) is { IsSuccess: true } parsed ? StackProfile.Unresolved(parsed.Value.Document) : [];
+        db.AddEvent(
+            EventTypes.StackProfileCreated,
+            projectId,
+            new { artifactId = draft.Id, version = draft.Version, releaseVersionId, agentRunId = run.RunId, unresolvedLayers = unresolved },
+            SystemActor.Name,
+            run.CompletedAt);
+    };
 
     /// <summary>
     /// FR-155, FR-180: the detector's result at the base commit, recorded once per job as <c>STACK_DETECTED</c> (with evidence,
@@ -309,6 +324,8 @@ public static class StackAnalysisServiceCollectionExtensions
         services.AddScoped<IJobSucceededHook>(sp => sp.GetRequiredService<StackAnalysisTrigger>());
         services.AddScoped<IJobEndedHook>(sp => sp.GetRequiredService<StackAnalysisTrigger>());
         services.AddScoped<StackProfileBaseReader>();
+        services.AddScoped<StackConnectionReader>(); // FR-643
+        services.AddScoped<StackAdvisorStage>(); // FR-642
         services.AddScoped<AnalysisService>();
         return services;
     }

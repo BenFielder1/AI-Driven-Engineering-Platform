@@ -64,6 +64,7 @@ public class SdlcDefinitionV2Tests
 
     [Theory]
     [InlineData(SdlcAgents.StackAnalyst, "analysis")]
+    [InlineData(SdlcAgents.StackAdvisor, "analysis")] // FR-642: in the analyst's place
     [InlineData(SdlcAgents.IdeaRefinement, "refinement")]
     [InlineData(SdlcAgents.RepositoryAnalyst, "refinement")]
     [InlineData(SdlcAgents.SpecGenerator, "specification")]

@@ -217,6 +217,7 @@ public sealed class SdlcRepoToolTests : IDisposable
     [InlineData(SdlcAgents.CodeGenerator, RepoScope.WorkingTree)]
     [InlineData(SdlcAgents.CodeReview, RepoScope.WorkingTree)]
     [InlineData(SdlcAgents.BuildFix, RepoScope.WorkingTree)]
+    [InlineData(SdlcAgents.StackAdvisor, RepoScope.None)] // FR-642: no code, no tools
     [InlineData("unknown_agent", RepoScope.None)]
     public void FR317_each_agent_sees_the_repository_its_handler_chose(string agent, RepoScope scope) =>
         Assert.Equal(scope, SdlcRepoToolScope.ScopeOf(agent));

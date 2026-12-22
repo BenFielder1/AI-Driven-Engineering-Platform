@@ -24,6 +24,7 @@ public static class AgentModelRules
         SdlcAgents.CodeGenerator,
         SdlcAgents.CodeReview,
         SdlcAgents.StackAnalyst,
+        SdlcAgents.StackAdvisor,
     ];
 
     /// <summary>
@@ -66,8 +67,8 @@ public static class AgentModelRules
     }
 
     /// <summary>The Build agents a start runs (FR-610's check): every agent with its own setting plus <c>build_fix</c> for
-    /// a whole run, or the named ones.</summary>
-    public static IReadOnlyList<string> AgentsOfRun { get; } = [.. SettableAgents, SdlcAgents.BuildFix];
+    /// a whole run, or the named ones. Not the Stack Advisor: it only runs for a new project (FR-641), checked where it starts.</summary>
+    public static IReadOnlyList<string> AgentsOfRun { get; } = [.. SettableAgents.Where(a => a != SdlcAgents.StackAdvisor), SdlcAgents.BuildFix];
 
     /// <summary>
     /// FR-610: the Build agents entering <paramref name="entered"/> starts: the entered stage's agent and its bound agents

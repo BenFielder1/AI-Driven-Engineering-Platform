@@ -94,11 +94,12 @@ public sealed class SdlcStageLocator(
 
     private sealed record RunRow(Guid Id, string DefinitionHash);
 
-    /// <summary>D-0.7.0-42: the stage whose primary agent, or one of whose <c>agents:</c> bindings, is <paramref name="agent"/>.</summary>
+    /// <summary>D-0.7.0-42: the stage whose primary agent, or one of whose <c>agents:</c> bindings, is <paramref name="agent"/>
+    /// (FR-642: the Stack Advisor runs on the Stack Analyst's stage).</summary>
     public static string? StageOf(PipelineDefinition definition, string agent)
     {
         ArgumentNullException.ThrowIfNull(definition);
-        return definition.Stages.FirstOrDefault(s => s.ForAgent(agent) is not null)?.Id;
+        return definition.Stages.FirstOrDefault(s => s.ForAgent(SdlcAgents.StageAgentOf(agent)) is not null)?.Id;
     }
 }
 

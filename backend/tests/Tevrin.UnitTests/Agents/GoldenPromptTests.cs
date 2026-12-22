@@ -15,14 +15,19 @@ namespace Tevrin.UnitTests.Agents;
 /// </summary>
 public class GoldenPromptTests
 {
-    public static TheoryData<string> Agents() => [.. SdlcAgents.All];
+    /// <summary>The agents pinned here; the Stack Advisor (FR-642) has its own file and test (<see cref="SdlcStackAdvisorStageTests"/>).</summary>
+    public static TheoryData<string> Agents() => [.. SdlcAgents.All.Where(a => a != SdlcAgents.StackAdvisor)];
+
+    /// <summary>The golden file of <paramref name="agent"/>: <c>Agents/Golden</c>, or <c>Agents/GoldenAdded</c> for one added later.</summary>
+    internal static string GoldenPath(string agent) => Path.Combine(
+        AppContext.BaseDirectory, "Agents", agent == SdlcAgents.StackAdvisor ? "GoldenAdded" : "Golden", $"{agent}.txt");
 
     [Theory]
     [MemberData(nameof(Agents))]
     public void FR295_prompt_is_unchanged(string agent)
     {
         var actual = Render(agent);
-        var path = Path.Combine(AppContext.BaseDirectory, "Agents", "Golden", $"{agent}.txt");
+        var path = GoldenPath(agent);
         if (Environment.GetEnvironmentVariable("UPDATE_GOLDEN_PROMPTS") == "1")
         {
             File.WriteAllText(Path.Combine(SourceDirectory(), "Golden", $"{agent}.txt"), actual, new UTF8Encoding(false));

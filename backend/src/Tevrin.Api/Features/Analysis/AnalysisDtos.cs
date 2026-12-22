@@ -18,6 +18,8 @@ namespace Tevrin.Api.Features.Analysis;
 /// agent findings), <c>selection</c> (the profile as a <c>POST /api/stack/options</c> body, for the editor's option states and
 /// the Hosts section; FR-184), <c>composition</c> (pinned once approved), <c>previousComposition</c> (FR-186: the base
 /// version's, as the comparison) and <c>deployment</c> (FR-184: whether deployment setup can be offered).</item>
+/// <item><c>stackSource</c> <c>recommend</c> (FR-645): the same members (<c>run</c> is the Stack Advisor's), and
+/// <c>recommendation</c>.</item>
 /// </list>
 /// </summary>
 public sealed record AnalysisDto(
@@ -39,7 +41,11 @@ public sealed record AnalysisDto(
     StackCompositionRequest? Selection,
     StackCompositionDto? Composition,
     StackCompositionDto? PreviousComposition,
-    AnalysisDeploymentDto Deployment);
+    AnalysisDeploymentDto Deployment)
+{
+    /// <summary>FR-644: the recommendation in the latest profile; <c>null</c> without one (every other <c>stackSource</c>, or not yet).</summary>
+    public StackAdviceDto? Recommendation { get; init; }
+}
 
 /// <summary>Where the Stack Analyst is: <c>queued</c>, <c>running</c>, <c>succeeded</c> or <c>failed</c>.</summary>
 public enum StackAnalysisRunState

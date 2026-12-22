@@ -107,6 +107,12 @@ public sealed partial class AgentStageRunner(
         var stage = defined.ForAgent(request.AgentKey) ?? throw Permanent(request.AgentKey is null
             ? $"Stage '{defined.Id}' is not an agent stage."
             : $"Stage '{defined.Id}' binds no agent '{request.AgentKey}'.");
+        if (request.StandInAgent is { } standIn)
+        {
+            // FR-642: the host's other agent for this stage: its own prompt and model, no tools, the stage's own output.
+            stage = stage with { Agent = new AgentStageDefinition(standIn, null, null, [], stage.Agent!.JobType) };
+        }
+
         if (request.Variant is { } variant)
         {
             // FR-345, §4.65: a fan-out branch reads the stage's declared inputs and stores the stage's own output (checked

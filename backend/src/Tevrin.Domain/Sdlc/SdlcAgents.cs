@@ -31,9 +31,19 @@ public static class SdlcAgents
     /// </summary>
     public const string BuildFix = "build_fix";
 
-    /// <summary>Every agent key, in the order of the 0.6.1 enum.</summary>
+    /// <summary>
+    /// FR-642 (1.1.0): recommends a stack for a new project's brief into a <c>stack_profile</c> draft. It takes the
+    /// <see cref="StackAnalyst"/>'s place on the <c>analysis</c> stage (<see cref="StageAgentOf"/>), so the definition is unchanged.
+    /// </summary>
+    public const string StackAdvisor = "stack_advisor";
+
+    /// <summary>Every agent key, in the order of the 0.6.1 enum; later agents follow.</summary>
     public static IReadOnlyList<string> All { get; } =
-        [IdeaRefinement, SpecGenerator, PlanGenerator, CodeGenerator, CodeReview, RepositoryAnalyst, StackAnalyst, BuildFix];
+        [IdeaRefinement, SpecGenerator, PlanGenerator, CodeGenerator, CodeReview, RepositoryAnalyst, StackAnalyst, BuildFix, StackAdvisor];
+
+    /// <summary>FR-642: the agent the pipeline definition binds where <paramref name="agent"/> runs: itself, except the
+    /// Stack Advisor, which stands in for the Stack Analyst.</summary>
+    public static string StageAgentOf(string agent) => agent == StackAdvisor ? StackAnalyst : agent;
 
     /// <summary>Whether <paramref name="value"/> is an agent key (ordinal).</summary>
     public static bool IsKnown(string? value) => KeyNames.TryFind(All, value, out _);

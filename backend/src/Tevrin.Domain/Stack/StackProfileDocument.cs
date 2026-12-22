@@ -136,6 +136,9 @@ public sealed record StackProfileDocument
     public IReadOnlyList<StackProfileStructureEntry> Structure { get; init; } = [];
 
     public IReadOnlyList<StackProfileQuestion> Questions { get; init; } = [];
+
+    /// <summary>FR-642–FR-645 (1.1.0): the Stack Advisor's recommendation, <c>null</c> (and not written) for an inferred profile.</summary>
+    public StackProfileRecommendation? Recommendation { get; init; }
 }
 
 /// <summary>A parsed profile: the narrative Markdown around the block and the document.</summary>

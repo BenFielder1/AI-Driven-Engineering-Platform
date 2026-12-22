@@ -7,6 +7,7 @@ using Tevrin.Api.Features.Stack;
 using Tevrin.Api.Jobs;
 using Tevrin.Api.Pipelines;
 using Tevrin.Domain.Agents;
+using Tevrin.Domain.Artifacts;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Lifecycle;
@@ -21,6 +22,7 @@ using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Persistence;
 using Tevrin.Infrastructure.Persistence;
+using Tevrin.Infrastructure.Stack;
 
 namespace Tevrin.Api.Features.Analysis;
 
@@ -33,6 +35,8 @@ public sealed partial class AnalysisService(
     RefinementService refinement,
     ProjectStackService stacks,
     VersionStackReader compositions,
+    StackConnectionReader connections,
+    IStackCatalog catalogs,
     JobEnqueuer jobs,
     TimeProvider time,
     ILogger<AnalysisService> logger)
@@ -71,7 +75,7 @@ public sealed partial class AnalysisService(
         var pinned = await compositions.ForVersionAsync(version, cancellationToken);
         var previous = await PreviousCompositionAsync(version, cancellationToken);
         var hasCode = !string.IsNullOrWhiteSpace(version.BaseCommitSha);
-        if (version.StackSource != StackSource.Infer)
+        if (version.StackSource == StackSource.Manual)
         {
             // D-V5-2: a manual (or no-stack) version shows only the summary; nothing to approve.
             return Result.Success(new AnalysisDto(
@@ -142,15 +146,31 @@ public sealed partial class AnalysisService(
             selection,
             pinned.Composition is { } composition ? StackMapping.ToDto(composition) : null,
             previous,
-            Deployment(latest, pinned.Composition)));
+            Deployment(latest, pinned.Composition))
+        {
+            Recommendation = await RecommendationAsync(projectId, document, repoHost is not null, cancellationToken),
+        });
     }
 
+    /// <summary>FR-644: the profile's recommendation with the connections read now; <c>null</c> without one.</summary>
+    private async Task<StackAdviceDto?> RecommendationAsync(Guid projectId, StackProfileDocument? document, bool hasRepoHost, CancellationToken cancellationToken) =>
+        document is { Recommendation: not null } && catalogs.Catalog is { } catalog
+            && StackAdviceView.Of(document, await connections.ConnectedAsync(projectId, cancellationToken), hasRepoHost) is { } view
+            ? StackAdviceMapping.ToDto(view, catalog)
+            : null;
+
+    /// <summary>FR-645: how the current version's stack was asked for (<c>null</c>: no project or version).</summary>
+    public async Task<StackSource?> SourceAsync(Guid projectId, CancellationToken cancellationToken) =>
+        await db.StackSourceAsync(await db.CurrentReleaseVersionIdAsync(projectId, cancellationToken), cancellationToken);
+
     /// <summary>
-    /// <c>POST /analysis/run</c> (FR-180 Retry, re-run): queues the Stack Analyst. <c>WRONG_PHASE</c> unless the project is in
+    /// <c>POST /analysis/run</c> (FR-180 Retry, re-run; FR-645 ask again): queues the Stack Analyst, or the Stack Advisor for a
+    /// version that asked for a recommendation; <paramref name="mode"/>, when given, must be the version's.
+    /// <c>WRONG_PHASE</c> for another mode, or unless the project is in
     /// <c>analysis</c> on a version that infers its stack; <c>BUDGET_EXCEEDED</c> when the token budget is used up;
     /// <c>INVALID_STATE</c> while a Stack Analyst job is queued or running. <c>CONFLICT</c> on a concurrent start.
     /// </summary>
-    public async Task<Result<StackAnalysisQueuedDto>> RunAsync(Guid projectId, string actor, CancellationToken cancellationToken)
+    public async Task<Result<StackAnalysisQueuedDto>> RunAsync(Guid projectId, StackSource? mode, string actor, CancellationToken cancellationToken)
     {
         var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == projectId, cancellationToken);
         if (project is null)
@@ -163,13 +183,21 @@ public sealed partial class AnalysisService(
         var version = project.CurrentReleaseVersionId is { } versionId
             ? await db.ReleaseVersions.AsNoTracking().FirstOrDefaultAsync(v => v.Id == versionId, cancellationToken)
             : null;
-        if (build.Phase != Phase.Analysis || version is not { StackSource: StackSource.Infer } || !ReleaseVersionRules.IsDevelopment(version.Status))
+        if (build.Phase != Phase.Analysis || version is not { StackSource: StackSource.Infer or StackSource.Recommend } || !ReleaseVersionRules.IsDevelopment(version.Status))
         {
             return Result.Failure<StackAnalysisQueuedDto>(new DomainError(
                 ErrorCodes.WrongPhase,
-                $"The Stack Analyst runs only in the analysis phase of a version that infers its stack; the project is in {build.Phase.ToWire()}."));
+                $"The stack is analysed only in the analysis phase of a version that infers its stack or asked for a recommendation; the project is in {build.Phase.ToWire()}."));
         }
 
+        if (mode is { } wanted && wanted != version.StackSource)
+        {
+            return Result.Failure<StackAnalysisQueuedDto>(new DomainError(
+                ErrorCodes.WrongPhase, $"This version's stack source is '{version.StackSource.ToWire()}', so it can't run in mode '{wanted.ToWire()}'."));
+        }
+
+        var agent = SdlcArtifactRules.StackProfileAgent(version.StackSource);
+        var name = agent == SdlcAgents.StackAdvisor ? "Stack Advisor" : "Stack Analyst";
         var now = time.GetUtcNow();
         var budget = TokenBudget.CheckCanStart(project.TokenBudget, project.TokensUsed);
         if (budget.IsFailure)
@@ -179,7 +207,7 @@ public sealed partial class AnalysisService(
             db.AddEvent(
                 EventTypes.BudgetExceeded,
                 projectId,
-                new { agent = SdlcAgents.StackAnalyst, tokenBudget = project.TokenBudget, tokensUsed = project.TokensUsed },
+                new { agent, tokenBudget = project.TokenBudget, tokensUsed = project.TokensUsed },
                 actor,
                 now);
             await db.SaveChangesAsync(cancellationToken);
@@ -190,7 +218,7 @@ public sealed partial class AnalysisService(
                 j => j.ProjectId == projectId && j.Type == SdlcJobTypes.StackAnalysis && (j.Status == JobStatus.Queued || j.Status == JobStatus.Running),
                 cancellationToken))
         {
-            return Result.Failure<StackAnalysisQueuedDto>(new DomainError(ErrorCodes.InvalidState, "The Stack Analyst is already queued or running. Wait for it to finish."));
+            return Result.Failure<StackAnalysisQueuedDto>(new DomainError(ErrorCodes.InvalidState, $"The {name} is already queued or running. Wait for it to finish."));
         }
 
         var job = jobs.Enqueue(SdlcJobTypes.StackAnalysis, new LifecycleJobPayload(projectId, build.Checkpoint, LifecycleJobPayload.UserRequested), projectId, now);
@@ -201,7 +229,7 @@ public sealed partial class AnalysisService(
             return Result.Failure<StackAnalysisQueuedDto>(saved.Error!);
         }
 
-        LogQueued(logger, projectId, job.Id);
+        LogQueued(logger, projectId, name, job.Id);
         return Result.Success(new StackAnalysisQueuedDto(job.Id, LifecycleJobPayload.UserRequested, job.CreatedAt));
     }
 
@@ -397,6 +425,6 @@ public sealed partial class AnalysisService(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Project {ProjectId}: Stack Analyst queued (job {JobId})")]
-    private static partial void LogQueued(ILogger logger, Guid projectId, Guid jobId);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Project {ProjectId}: {Agent} queued (job {JobId})")]
+    private static partial void LogQueued(ILogger logger, Guid projectId, string agent, Guid jobId);
 }

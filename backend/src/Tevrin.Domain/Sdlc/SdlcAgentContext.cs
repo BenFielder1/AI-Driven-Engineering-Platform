@@ -26,6 +26,7 @@ public static class SdlcAgentContext
         [
             SdlcContextNames.ProjectName, SdlcContextNames.VersionRequest, SdlcContextNames.Base, SdlcContextNames.CodebaseSummary,
         ],
+        [SdlcAgents.StackAdvisor] = [SdlcContextNames.ProjectName, SdlcContextNames.Idea],
         [SdlcAgents.BuildFix] = [SdlcContextNames.MaxFilesPerStep],
     };
 

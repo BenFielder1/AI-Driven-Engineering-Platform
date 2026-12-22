@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
 using Tevrin.Api.Features.Projects;
+using Tevrin.Api.Features.Stack;
 using Tevrin.Api.Features.Versions;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Artifacts;
@@ -393,9 +394,14 @@ public static class ArtifactEndpoints
     {
         var draft = await db.Artifacts.AsNoTracking()
             .Where(a => a.Id == artifactId && a.ProjectId == projectId && a.Status == Engine.Domain.Artifacts.ArtifactStatus.Draft)
-            .Select(a => new { a.Type, Authored = a.AgentRunId != null })
+            .Select(a => new { a.Type, a.ReleaseVersionId, Authored = a.AgentRunId != null })
             .FirstOrDefaultAsync(cancellationToken);
         var agents = draft is null || (agentAuthoredOnly && !draft.Authored && draft.Type != SdlcArtifacts.StackProfile) ? [] : agentsOf(draft.Type);
+        if (draft?.Type == SdlcArtifacts.StackProfile && agents.Contains(Domain.Sdlc.SdlcAgents.StackAnalyst))
+        {
+            agents = [SdlcArtifactRules.StackProfileAgent(await db.StackSourceAsync(draft.ReleaseVersionId, cancellationToken))]; // FR-642
+        }
+
         return agents.Count == 0 ? null : await llm.CheckBuildAsync(projectId, agents, cancellationToken);
     }
 

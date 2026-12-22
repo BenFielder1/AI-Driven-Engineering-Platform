@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Tevrin.Api.Features.GitHub;
 using Tevrin.Api.Features.Stack;
 using Tevrin.Api.Features.Versions;
+using Tevrin.Api.Jobs;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
@@ -99,7 +100,7 @@ public sealed partial class ProjectCreator(
                 _ => BitbucketProjectRules.ValidateNotSent(gitProvider, git.InstanceId, git.ConnectionId, git.RepoId, prefix: "git."),
             },
             ImportRules.ValidateSource(request.Source, request.Import is not null, request.InitialVersion is not null, git.LocalSourcePath is not null, gitProvider),
-            ProjectRules.ValidateStackSource(request.StackSource == StackSource.Infer, request.Stack is not null, request.Deployment is not null));
+            ProjectRules.ValidateStackSource(request.StackSource, request.Stack is not null, request.Deployment is not null));
         if (validation.IsFailure)
         {
             return Result.Failure<Project>(validation.Error!);
@@ -157,8 +158,9 @@ public sealed partial class ProjectCreator(
             return Result.Failure<Project>(start.Error!);
         }
 
-        // FR-178, §4.27: a version that infers its stack starts in analysis, and needs a base commit with code.
-        var initial = lifecycle.Start(request.StackSource == StackSource.Infer, (start.Value.ReleasedCommit ?? start.Value.HeadCommit) is not null);
+        // FR-178, §4.27: a version that infers its stack starts in analysis, and needs a base commit with code; FR-641: so
+        // does one that asks for a recommendation, which needs a repository without code.
+        var initial = lifecycle.Start(request.StackSource ?? StackSource.Manual, (start.Value.ReleasedCommit ?? start.Value.HeadCommit) is not null);
         if (initial.IsFailure)
         {
             if (start.Value.LocalCopy)
@@ -597,6 +599,12 @@ public sealed partial class ProjectCreator(
         if (version.BaseCommitSha is not null)
         {
             await jobs.EnqueueAsync(SdlcJobTypes.RepositoryAnalysis, new RepositoryAnalysisJobPayload(project.Id, version.Id), project.Id, cancellationToken, now);
+        }
+
+        // FR-641, FR-642: with no code there's no Repository Analyst; the Stack Advisor starts at once.
+        if (version.StackSource == StackSource.Recommend)
+        {
+            await jobs.EnqueueAsync(SdlcJobTypes.StackAnalysis, new LifecycleJobPayload(project.Id, position.Version, LifecycleJobPayload.StageEntered), project.Id, cancellationToken, now);
         }
 
         foreach (var planned in plannedImports)

@@ -19,6 +19,7 @@ public class Fr193NotificationTypesTests
     [InlineData(EventTypes.ArtifactCreated, null, "stack_profile")]
     [InlineData(EventTypes.ArtifactRestored, null, "stack_profile")]
     [InlineData(EventTypes.RunFailed, "stack_analyst", null)]
+    [InlineData(EventTypes.RunFailed, "stack_advisor", null)] // FR-645
     public void FR193_A_stack_profile_draft_or_a_failed_Stack_Analyst_raises_stack_profile_ready(string eventType, string? agent, string? artifactType) =>
         Assert.Equal(NotificationType.StackProfileReady, NotificationRules.ForEvent(eventType, agent, artifactType));
 

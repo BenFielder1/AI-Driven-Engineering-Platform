@@ -15,10 +15,10 @@ public class SdlcKeysTests
     public void FR269_agent_keys_are_the_0_6_1_AgentKind_wire_values_in_enum_order()
     {
         Assert.Equal(
-            ["idea_refinement", "spec_generator", "plan_generator", "code_generator", "code_review", "repository_analyst", "stack_analyst", "build_fix"],
+            ["idea_refinement", "spec_generator", "plan_generator", "code_generator", "code_review", "repository_analyst", "stack_analyst", "build_fix", "stack_advisor"], // FR-642: appended
             SdlcAgents.All);
         Assert.Equal(
-            [SdlcAgents.IdeaRefinement, SdlcAgents.SpecGenerator, SdlcAgents.PlanGenerator, SdlcAgents.CodeGenerator, SdlcAgents.CodeReview, SdlcAgents.RepositoryAnalyst, SdlcAgents.StackAnalyst, SdlcAgents.BuildFix],
+            [SdlcAgents.IdeaRefinement, SdlcAgents.SpecGenerator, SdlcAgents.PlanGenerator, SdlcAgents.CodeGenerator, SdlcAgents.CodeReview, SdlcAgents.RepositoryAnalyst, SdlcAgents.StackAnalyst, SdlcAgents.BuildFix, SdlcAgents.StackAdvisor],
             SdlcAgents.All);
     }
 
@@ -46,7 +46,7 @@ public class SdlcKeysTests
     {
         Assert.All(SdlcAgents.All.Concat(SdlcArtifacts.All).Concat(SdlcGates.All), key => Assert.Matches("^[a-z]+(_[a-z]+)*$", key));
         Assert.Equal(
-            ["IdeaRefinement", "SpecGenerator", "PlanGenerator", "CodeGenerator", "CodeReview", "RepositoryAnalyst", "StackAnalyst", "BuildFix"],
+            ["IdeaRefinement", "SpecGenerator", "PlanGenerator", "CodeGenerator", "CodeReview", "RepositoryAnalyst", "StackAnalyst", "BuildFix", "StackAdvisor"],
             SdlcAgents.All.Select(KeyNames.ToPascalCase));
         Assert.Equal(
             ["ProjectRequest", "TechnicalSpecification", "ImplementationPlan", "OptimizationPlan", "CodebaseSummary", "SourceItems", "StackProfile"],

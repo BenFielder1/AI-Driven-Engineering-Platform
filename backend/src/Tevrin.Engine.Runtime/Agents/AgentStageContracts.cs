@@ -50,6 +50,13 @@ public sealed record AgentStageRequest(Guid RunId, string StageId, string Trigge
     public string? AgentKey { get; init; }
 
     /// <summary>
+    /// FR-642 (1.1.0): an agent of the host that takes the place of the stage's agent for this attempt, or <c>null</c>. It
+    /// runs with its own key, prompt and model choice and no tools; the stage's inputs, output, <c>validate:</c> and
+    /// <c>on_invalid</c> stay as defined, so the definition (and its hash) doesn't change. Retries keep it.
+    /// </summary>
+    public string? StandInAgent { get; init; }
+
+    /// <summary>
     /// FR-345: the fan-out branch this attempt runs (its variant label: the agent key, or <c>#i</c>), or <c>null</c>. The
     /// output is stored as the stage's own artifact with this variant, context providers are called with it as
     /// <see cref="AgentContextRequest.Branch"/>, and the rendered prompt must hold no sibling's output (§4.65,

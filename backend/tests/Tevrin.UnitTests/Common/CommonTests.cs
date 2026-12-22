@@ -54,7 +54,7 @@ public class EnumStringsTests
         Assert.Equal(["feature_coverage", "api_contracts", "data_model", "architecture", "security", "testing"], EnumStrings.Values<ReviewCategory>());
         Assert.Equal(["viewer", "contributor", "owner"], EnumStrings.Values<ProjectRole>());
         Assert.Equal(["user", "admin"], EnumStrings.Values<SystemRole>());
-        Assert.Equal(["idea_refinement", "spec_generator", "plan_generator", "code_generator", "code_review", "repository_analyst", "stack_analyst", "build_fix"], SdlcAgents.All);
+        Assert.Equal(["idea_refinement", "spec_generator", "plan_generator", "code_generator", "code_review", "repository_analyst", "stack_analyst", "build_fix", "stack_advisor"], SdlcAgents.All);
         Assert.Equal(["create", "modify"], EnumStrings.Values<FileAction>());
     }
 

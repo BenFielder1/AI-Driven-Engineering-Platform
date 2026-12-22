@@ -1,5 +1,6 @@
 using Tevrin.Domain.Artifacts;
 using Tevrin.Domain.Common;
+using Tevrin.Domain.Entities;
 using Tevrin.Domain.Review;
 using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Common;
@@ -144,7 +145,7 @@ public static class SdlcStages
 /// with the SDLC definition; this class maps the lifecycle state and snapshot to the engine's run state and facts (§4.51,
 /// <see cref="SdlcGuards"/>) and the engine's result back to the <see cref="PhaseTransition"/> the writers apply. Pure. The
 /// review loop position is the Build state's review cycle (<see cref="BuildState.ReviewCycle"/>, the run's <c>review</c> counter).
-/// <see cref="Start"/> and <see cref="NewVersion"/> are the SDLC service's own rules around the engine's run start
+/// <see cref="Start(bool, bool, PipelineDefinition)"/> and <see cref="NewVersion"/> are the SDLC service's own rules around the engine's run start
 /// (D-0.7.0-29).
 /// </summary>
 public static class SdlcMachine
@@ -269,6 +270,26 @@ public static class SdlcMachine
         }
 
         return Result.Success(StateOf(PipelineStateMachine.Start(definition, SdlcGuards.StartStage(infersStack))));
+    }
+
+    /// <summary>
+    /// FR-178, FR-641: a new project's first run for its <paramref name="source"/>. <c>recommend</c> starts in <c>analysis</c>
+    /// like <c>infer</c>, but only without existing code (400 <c>VALIDATION</c> on <c>stackSource</c>: such a repository is inferred).
+    /// </summary>
+    public static Result<LifecycleState> Start(StackSource source, bool baseHasCode, PipelineDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        if (source != StackSource.Recommend)
+        {
+            return Start(source == StackSource.Infer, baseHasCode, definition);
+        }
+
+        return baseHasCode
+            ? Result.Failure<LifecycleState>(new DomainError(ErrorCodes.Validation, "This repository already has code. Infer its stack, or choose a stack instead.")
+            {
+                Details = ["stackSource: 'recommend' is for a project with no existing code; use 'infer', or choose a stack."],
+            })
+            : Result.Success(StateOf(PipelineStateMachine.Start(definition, SdlcGuards.StartStage(infersStack: true))));
     }
 
     /// <summary>

@@ -56,7 +56,8 @@ public static class SdlcJobTypes
     /// <summary>
     /// FR-180: the Stack Analyst writes a <c>stack_profile</c> draft for a version that infers its stack. Queued when that
     /// version's <see cref="RepositoryAnalysis"/> job ends (succeeded or not), by <c>POST /analysis/run</c>, and on a
-    /// rejected or corrupted profile.
+    /// rejected or corrupted profile. FR-642: for a version that asks for a recommendation it runs the Stack Advisor instead,
+    /// queued when the project is created.
     /// </summary>
     public const string StackAnalysis = "stack_analysis";
 
@@ -137,7 +138,7 @@ public static class SdlcJobTypes
         SdlcAgents.CodeGenerator => Execution,
         SdlcAgents.CodeReview => Review,
         SdlcAgents.RepositoryAnalyst => RepositoryAnalysis,
-        SdlcAgents.StackAnalyst => StackAnalysis,
+        SdlcAgents.StackAnalyst or SdlcAgents.StackAdvisor => StackAnalysis,
         SdlcAgents.BuildFix => BuildFix,
         _ => throw new ArgumentOutOfRangeException(nameof(agent), agent, null),
     };

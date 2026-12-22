@@ -27,6 +27,8 @@
   <ItemGroup>
     <!-- FR-295: the golden prompts the SDLC agents render today. -->
     <None Include="Agents/Golden/*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Agents added since (FR-642): Agents/Golden stays as FR-295 froze it. -->
+    <None Include="Agents/GoldenAdded/*.txt" CopyToOutputDirectory="PreserveNewest" />
     <!-- FR-408: the Polymarket adapter's recorded-shape Gamma API fixtures (no test calls the real API). -->
     <None Include="MarketData/Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- FR-598: the hosted LLM adapters' recorded-shape responses for the contract suite (no test calls a real API). -->

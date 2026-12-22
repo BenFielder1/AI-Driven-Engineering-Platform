@@ -34,6 +34,10 @@ public enum StackSource
 {
     Manual = 0,
     Infer = 1,
+
+    /// <summary>FR-641 (1.1.0): the Stack Advisor recommends a stack for a new project's brief, as a <c>stack_profile</c> in
+    /// <c>analysis</c>. Stored as <c>recommend</c>; no schema change (enums are strings).</summary>
+    Recommend = 2,
 }
 
 /// <summary>Status of a release version (§4.10). Wire values: <c>in_development</c>, <c>awaiting_merge</c>, <c>released</c>, <c>imported</c>.</summary>

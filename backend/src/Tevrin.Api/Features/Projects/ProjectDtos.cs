@@ -241,7 +241,9 @@ public sealed record CreateProjectRequest
     /// FR-178 (wizard Stack step, "Infer from the repository"): <c>infer</c> starts the version in the <c>analysis</c> phase
     /// with no composition; the Stack Analyst writes a <c>stack_profile</c> to approve on the Analysis page, where hosts and
     /// deployment are chosen. Needs a repository with code (400 <c>STACK_INFER_NO_CODE</c>); <c>stack</c> or
-    /// <c>deployment</c> alongside it is 400 <c>VALIDATION</c>. Omitted or <c>manual</c>: as before.
+    /// <c>deployment</c> alongside it is 400 <c>VALIDATION</c>. FR-641: <c>recommend</c> also starts in <c>analysis</c>, where the
+    /// Stack Advisor recommends a stack for the brief; a repository with code is 400 <c>VALIDATION</c>. Omitted or
+    /// <c>manual</c>: as before.
     /// </summary>
     public StackSource? StackSource { get; init; }
 

@@ -39,6 +39,7 @@ public class SdlcContextPromptTests
         ],
         [SdlcAgents.RepositoryAnalyst] = ["STACK_GUIDANCE", "STACK_DETECTION", "USER_FEEDBACK"],
         [SdlcAgents.StackAnalyst] = ["CATALOG_OPTIONS", "STACK_DETECTION", "DETECTOR_PROFILE", "PREVIOUS_PROFILE", "USER_FEEDBACK"],
+        [SdlcAgents.StackAdvisor] = ["CATALOG_OPTIONS", "REPOSITORY_HOST", "CONNECTED_PROVIDERS", "PREVIOUS_PROFILE", "USER_FEEDBACK"],
         [SdlcAgents.BuildFix] = ["STACK_GUIDANCE", "FAILURES", "ERROR_SUMMARY", "PLAN_STEPS", "REPO_FILES", "USER_FEEDBACK"],
     };
 
@@ -48,7 +49,7 @@ public class SdlcContextPromptTests
     [MemberData(nameof(Agents))]
     public void FR317_prompt_through_the_engine_path_equals_the_golden_file(string agent)
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "Agents", "Golden", $"{agent}.txt");
+        var path = GoldenPromptTests.GoldenPath(agent);
         var expected = File.ReadAllText(path).ReplaceLineEndings("\n");
 
         var actual = GoldenPromptTests.Render(agent, (template, seeded) => EngineValues(agent, template, seeded));
@@ -70,6 +71,7 @@ public class SdlcContextPromptTests
         [SdlcAgents.StackAnalyst] = ["CODEBASE_SUMMARY"],
         [SdlcAgents.CodeGenerator] = [],
         [SdlcAgents.RepositoryAnalyst] = [],
+        [SdlcAgents.StackAdvisor] = [],
         [SdlcAgents.BuildFix] = [],
     };
 

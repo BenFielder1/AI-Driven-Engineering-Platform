@@ -6649,7 +6649,8 @@
                 "code_review",
                 "repository_analyst",
                 "stack_analyst",
-                "build_fix"
+                "build_fix",
+                "stack_advisor"
               ],
               "type": "string"
             }
@@ -19471,7 +19472,7 @@
         "tags": [
           "Analysis"
         ],
-        "summary": "Run the Stack Analyst again (Contributor or Owner, FR-180 Retry or re-run): queues it on the version's base commit; the new stack_profile draft arrives with the run. 409 WRONG_PHASE, BUDGET_EXCEEDED, INVALID_STATE.",
+        "summary": "Run the Stack Analyst again (Contributor or Owner, FR-180 Retry or re-run): queues it on the version's base commit; the new stack_profile draft arrives with the run. FR-645: for a version whose stackSource is recommend it asks the Stack Advisor again (Owner only). The body is optional; mode, when sent, must be the version's. 409 WRONG_PHASE, BUDGET_EXCEEDED, INVALID_STATE.",
         "operationId": "RunStackAnalysis",
         "parameters": [
           {
@@ -19484,9 +19485,25 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RunStackAnalysisRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "409": {
-            "description": "WRONG_PHASE (not in analysis, or the version doesn't infer its stack), BUDGET_EXCEEDED (token budget used up), INVALID_STATE (the Stack Analyst is queued or running), CONFLICT (a concurrent start), or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE.",
+            "description": "WRONG_PHASE (not in analysis, the version's stack was chosen, or another mode than the version's), BUDGET_EXCEEDED (token budget used up), INVALID_STATE (the Stack Analyst is queued or running), CONFLICT (a concurrent start), or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19515,8 +19532,18 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION: mode isn't infer or recommend.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
-            "description": "FORBIDDEN: Viewers can't run agents.",
+            "description": "FORBIDDEN: Viewers can't run agents; only an Owner asks for a recommendation.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -26566,7 +26593,8 @@
           "code_review",
           "repository_analyst",
           "stack_analyst",
-          "build_fix"
+          "build_fix",
+          "stack_advisor"
         ],
         "description": "The cognitive agents (§1, FR-23), plus the Repository Analyst (FR-70) and the Stack Analyst (FR-180)."
       },
@@ -26855,9 +26883,20 @@
           },
           "deployment": {
             "$ref": "#/components/schemas/AnalysisDeploymentDto"
+          },
+          "recommendation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "FR-644: the recommendation in the latest profile; `null` without one (every other `stackSource`, or not yet).",
+                "$ref": "#/components/schemas/StackAdviceDto"
+              }
+            ]
           }
         },
-        "description": "    `GET /api/projects/:id/analysis` (FR-182): the Analysis page of the project's current release version.\n    * summary: the Repository Analyst's state and the locked codebase_summary (every version with code).\n* stackSource infer only: run (the Stack Analyst's latest run), profile (the latest\n    stack_profile version, parsed), needsInput (FR-181 \"Needs your input\", in layer order),\n    unresolvedLayers and canApprove/approveBlockedReason (the reason as text), canContinue\n    (FR-185: a locked profile while in analysis), suggested (FR-180 \"Fill in manually\": the detector's profile with no\n    agent findings), selection (the profile as a POST /api/stack/options body, for the editor's option states and\n    the Hosts section; FR-184), composition (pinned once approved), previousComposition (FR-186: the base\n    version's, as the comparison) and deployment (FR-184: whether deployment setup can be offered)."
+        "description": "    `GET /api/projects/:id/analysis` (FR-182): the Analysis page of the project's current release version.\n    * summary: the Repository Analyst's state and the locked codebase_summary (every version with code).\n* stackSource infer only: run (the Stack Analyst's latest run), profile (the latest\n    stack_profile version, parsed), needsInput (FR-181 \"Needs your input\", in layer order),\n    unresolvedLayers and canApprove/approveBlockedReason (the reason as text), canContinue\n    (FR-185: a locked profile while in analysis), suggested (FR-180 \"Fill in manually\": the detector's profile with no\n    agent findings), selection (the profile as a POST /api/stack/options body, for the editor's option states and\n    the Hosts section; FR-184), composition (pinned once approved), previousComposition (FR-186: the base\n    version's, as the comparison) and deployment (FR-184: whether deployment setup can be offered).\n* stackSource recommend (FR-645): the same members (run is the Stack Advisor's), and\n    recommendation."
       },
       "ApiTokenDto": {
         "required": [
@@ -30411,7 +30450,7 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/AgentLlmChoiceDto"
             },
-            "description": "FR-607: an agent's own provider and model, by agent key (`idea_refinement`, `spec_generator`,\n    `plan_generator`, `code_generator`, `code_review`, `stack_analyst`); `null` or omitted uses the\n    project default. `build_fix` follows `code_review`."
+            "description": "FR-607: an agent's own provider and model, by agent key (`idea_refinement`, `spec_generator`,\n    `plan_generator`, `code_generator`, `code_review`, `stack_analyst`, `stack_advisor`); `null` or omitted uses the\n    project default. `build_fix` follows `code_review`."
           }
         },
         "description": "FR-159: the LLM choice of a new project. `provider` must be enabled and usable by the caller (else 400\n`LLM_PROVIDER_UNAVAILABLE`). `credentialId` binds one of the caller's own connections for that provider, as\n`PATCH …/settings/llm` does (FR-79: 403 `CREDENTIAL_NOT_OWNER` for another user's, 404 `NOT_FOUND` for an\nunknown one, 400 `VALIDATION` for one of another provider); omitted, a provider that needs a key and has no usable\nsystem key is bound to the caller's newest connection for it. `defaultModel` is required (400 `VALIDATION`\nwhen blank) and need not be in the catalog. FR-606, FR-607 (1.1.0, the wizard's advanced section): `agents` gives\nagents a provider and model of their own; every other agent uses the project default (there are no configured per-agent\ndefaults). An agent's provider other than `provider` is bound to the caller's newest valid connection for it (409\n`PROVIDER_NOT_CONFIGURED` naming the agents when there is none and no allowed system key; 409\n`MODEL_UNAVAILABLE` for a retired model). `modelsByAgent` (1.1.x compatibility) gives models on\n`provider`; `agents` wins for an agent in both."
@@ -30515,7 +30554,7 @@
                 "type": "null"
               },
               {
-                "description": "FR-178 (wizard Stack step, \"Infer from the repository\"): `infer` starts the version in the `analysis` phase\nwith no composition; the Stack Analyst writes a `stack_profile` to approve on the Analysis page, where hosts and\ndeployment are chosen. Needs a repository with code (400 `STACK_INFER_NO_CODE`); `stack` or\n`deployment` alongside it is 400 `VALIDATION`. Omitted or `manual`: as before.",
+                "description": "FR-178 (wizard Stack step, \"Infer from the repository\"): `infer` starts the version in the `analysis` phase\nwith no composition; the Stack Analyst writes a `stack_profile` to approve on the Analysis page, where hosts and\ndeployment are chosen. Needs a repository with code (400 `STACK_INFER_NO_CODE`); `stack` or\n`deployment` alongside it is 400 `VALIDATION`. FR-641: `recommend` also starts in `analysis`, where the\nStack Advisor recommends a stack for the brief; a repository with code is 400 `VALIDATION`. Omitted or\n`manual`: as before.",
                 "$ref": "#/components/schemas/StackSource"
               }
             ]
@@ -44015,7 +44054,7 @@
             "format": "date-time"
           },
           "stackSource": {
-            "description": "FR-178, FR-186: `infer` when the version's stack comes from a stack_profile approved in `analysis` (the lifecycle tracker then shows Analysis), else `manual`.",
+            "description": "FR-178, FR-186: `infer` when the version's stack comes from a stack_profile approved in `analysis` (the lifecycle tracker then shows Analysis); FR-641: `recommend` when it comes from the Stack Advisor's recommendation, also in `analysis`; else `manual`.",
             "$ref": "#/components/schemas/StackSource"
           }
         },
@@ -44655,6 +44694,22 @@
         ],
         "description": "FR-330: who starts and moves a pipeline's runs."
       },
+      "RunStackAnalysisRequest": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StackSource"
+              }
+            ]
+          }
+        },
+        "description": "FR-645: `POST /api/projects/:id/analysis/run`'s optional body. `mode` is `infer` (the Stack Analyst) or\n`recommend` (the Stack Advisor); omitted: the version's own (`stackSource`). It must be the version's:\nanother one is 409 `WRONG_PHASE`."
+      },
       "SetAppLlmBindingRequest": {
         "required": [
           "provider",
@@ -45027,6 +45082,181 @@
           }
         },
         "description": "§6 `POST /sources/check`: per-item drift, with the snapshot's hash (a check never changes it)."
+      },
+      "StackAdviceAlternativeDto": {
+        "required": [
+          "option",
+          "label",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "option": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "StackAdviceDto": {
+        "required": [
+          "fits",
+          "summary",
+          "layers",
+          "uncovered",
+          "differentStack",
+          "missingConnections"
+        ],
+        "type": "object",
+        "properties": {
+          "fits": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "layers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackAdviceLayerDto"
+            }
+          },
+          "uncovered": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackAdviceGapDto"
+            }
+          },
+          "differentStack": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "missingConnections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackAdviceProviderDto"
+            }
+          }
+        },
+        "description": "FR-644 (1.1.0): the Stack Advisor's recommendation in the latest `stack_profile`, against the profile's layers and the\nOwners' connections as they are now (so a connection added since shows). `fits` false: nothing in the catalog fits the\nbrief; offer choosing the stack (edit the profile). `uncovered`: parts of the brief no option covers.\n`differentStack`: how a different stack would avoid a new connection, only while one is missing.\n`missingConnections`: a warning, never a block."
+      },
+      "StackAdviceGapDto": {
+        "required": [
+          "part",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "StackAdviceLayerDto": {
+        "required": [
+          "layer",
+          "layerLabel",
+          "option",
+          "label",
+          "recommendedOption",
+          "recommendedLabel",
+          "changed",
+          "reason",
+          "alternatives",
+          "connection",
+          "provider"
+        ],
+        "type": "object",
+        "properties": {
+          "layer": {
+            "type": "string"
+          },
+          "layerLabel": {
+            "type": "string"
+          },
+          "option": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recommendedOption": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recommendedLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "alternatives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackAdviceAlternativeDto"
+            }
+          },
+          "connection": {
+            "$ref": "#/components/schemas/StackConnectionState"
+          },
+          "provider": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StackAdviceProviderDto"
+              }
+            ]
+          }
+        },
+        "description": "One layer, in order: `frontend`, `backend`, `data`, `vcs`, `frontendHost`, `backendHost`,\n`databaseHost`. `option`/`label`: the profile's choice now (`none` for None, `null` while undecided);\n`recommendedOption`/`recommendedLabel`: what was recommended (`null` for `vcs`, the repository's host, and\nwhen nothing fits); `changed`: a person chose another option. `reason` is about `option` (`null` when it\nwasn't the advisor's or an alternative). `provider`: what the choice connects to (`null` with `not_needed`)."
+      },
+      "StackAdviceProviderDto": {
+        "required": [
+          "provider",
+          "label",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          }
+        },
+        "description": "A provider to connect: `provider` is its wire name (`vercel`, `supabase`, `github` …), `kind`\n    `platform` (Settings → Platforms) or `git`."
       },
       "StackAnalysisQueuedDto": {
         "required": [
@@ -45483,6 +45713,14 @@
           }
         },
         "description": "A (partial) composition (§4.17, §4.18). For `/options` a missing layer is \"not chosen yet\"; for `/validate` it\nis None, except `vcs` (required), `deploy.local` (default: Compose when there's a backend or a database, R12)\nand `originModel` (the default of R10). `\"none\"` as a pack or host is an explicit None."
+      },
+      "StackConnectionState": {
+        "enum": [
+          "connected",
+          "needs_connection",
+          "not_needed"
+        ],
+        "description": "§4.138 rule 3: a layer's connection. Wire values: `connected`, `needs_connection`, `not_needed`\n            (no platform, or one that needs none, e.g. an external database)."
       },
       "StackDataDto": {
         "required": [
@@ -46498,6 +46736,7 @@
         "enum": [
           "manual",
           "infer",
+          "recommend",
           null
         ]
       },
@@ -46656,7 +46895,7 @@
                 "type": "null"
               },
               {
-                "description": "FR-186: `infer` starts the version in `analysis` at the new base commit, with no composition until its\nstack_profile is approved (the previous composition is shown as the comparison). `stack` alongside it is 400\n`VALIDATION`; a base with no code (a first version never released) is 400 `STACK_INFER_NO_CODE`.",
+                "description": "FR-186: `infer` starts the version in `analysis` at the new base commit, with no composition until its\nstack_profile is approved (the previous composition is shown as the comparison). `stack` alongside it is 400\n`VALIDATION`; a base with no code (a first version never released) is 400 `STACK_INFER_NO_CODE`.\nFR-641: `recommend` is for new projects only: 400 `VALIDATION`.",
                 "$ref": "#/components/schemas/StackSource"
               }
             ]

@@ -1,5 +1,6 @@
 using System.Text;
 using Tevrin.Domain.Common;
+using Tevrin.Domain.Entities;
 using Tevrin.Engine.Domain.Common;
 
 namespace Tevrin.Domain.Projects;
@@ -21,29 +22,40 @@ public static class ProjectRules
     public const string CreatedReason = "project created";
 
     /// <summary>
-    /// FR-178, FR-186: with stack inference (<paramref name="infer"/>) the stack and its hosts are chosen on the Analysis
+    /// FR-178, FR-186, FR-641: with <paramref name="source"/> <c>infer</c> or <c>recommend</c> the stack and its hosts are chosen on the Analysis
     /// page, so a <c>stack</c> (or a create-time <c>deployment</c>) sent alongside is <c>VALIDATION</c> on <c>stackSource</c>.
     /// </summary>
-    public static Result ValidateStackSource(bool infer, bool stackSent, bool deploymentSent)
+    public static Result ValidateStackSource(StackSource? source, bool stackSent, bool deploymentSent)
     {
-        if (!infer || (!stackSent && !deploymentSent))
+        if (source is null or StackSource.Manual || (!stackSent && !deploymentSent))
         {
             return Result.Success();
         }
 
+        var (wire, decided) = (source.Value.ToWire(), source == StackSource.Infer ? "inferred" : "recommended");
         var details = new List<string>();
         if (stackSent)
         {
-            details.Add("stackSource: 'infer' can't be sent with a stack; the stack is inferred and approved on the Analysis page.");
+            details.Add($"stackSource: '{wire}' can't be sent with a stack; the stack is {decided} and approved on the Analysis page.");
         }
 
         if (deploymentSent)
         {
-            details.Add("stackSource: 'infer' can't be sent with a deployment; hosts and deployment are set up on the Analysis page.");
+            details.Add($"stackSource: '{wire}' can't be sent with a deployment; hosts and deployment are set up on the Analysis page.");
         }
 
         return Result.Failure(new DomainError(ErrorCodes.Validation, "The stack choices are invalid.") { Details = details });
     }
+
+    /// <summary>FR-186, FR-641: as <see cref="ValidateStackSource"/> for a new version of an existing project, which has code:
+    /// <c>recommend</c> is <c>VALIDATION</c> there.</summary>
+    public static Result ValidateNewVersionStackSource(StackSource? source, bool stackSent) =>
+        source == StackSource.Recommend
+            ? Result.Failure(new DomainError(ErrorCodes.Validation, "The stack choices are invalid.")
+            {
+                Details = ["stackSource: 'recommend' is for a new project with no code; use 'infer', or choose a stack."],
+            })
+            : ValidateStackSource(source, stackSent, deploymentSent: false);
 
     /// <summary>
     /// <c>kebab(name)</c> (lowercase ASCII letters and digits, accented Latin letters folded to ASCII, other runs become one '-', at most
