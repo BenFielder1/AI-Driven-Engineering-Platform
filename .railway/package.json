@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "railway": "3.23.1",
+    "railway": "3.26.0",
     "typescript": "~6.0.2"
   }
 }
